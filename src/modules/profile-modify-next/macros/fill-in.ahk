@@ -135,7 +135,7 @@ class PMN_FillIn {
         if (!found) {
             MsgBox("界面定位失败", POPUP_TITLE, "T2 4096 icon!")
             this.end()
-            if (IsSet(agent)) {
+            if (IsSet(agent) && agent.role == "BO") {
                 agent.abort()
             }
             utils.cleanReload(WIN_GROUP)
@@ -174,7 +174,7 @@ class PMN_FillIn {
         if (!found) {
             MsgBox("界面定位失败", POPUP_TITLE, "T2 4096")
             this.end()
-            if (IsSet(agent)) {
+            if (IsSet(agent) && agent.role == "BO") {
                 agent.abort()
             }
             utils.cleanReload(WIN_GROUP)
@@ -315,7 +315,7 @@ class PMN_FillIn {
         if (!found) {
             MsgBox("界面定位失败。", "T1 icon!")
             this.end()
-            if (IsSet(agent)) {
+            if (IsSet(agent) && agent.role == "BO") {
                 agent.abort()
             }
             utils.cleanReload(WIN_GROUP)

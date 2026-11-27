@@ -138,7 +138,7 @@ class PMN_Waterfall {
         ; sort by Prs.
         found := PmsImageFinder.find("opera-active-win.PNG")
         if (!found) {
-            if (IsSet(agent)) {
+            if (IsSet(agent) && agent.role == "BO") {
                 agent.abort()
                 utils.cleanReload(WIN_GROUP)
             }
