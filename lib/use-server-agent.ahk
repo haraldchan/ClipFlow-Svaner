@@ -115,8 +115,6 @@ class useServerAgent {
             ; Start UDP broadcaster.
             this.broadcaster := Socket.Broadcast(this.udpPort)
 
-            this.role := "BO"
-
             ; Send the first heartbeat immediately.
             this.sendHeartbeat(this.broadcaster)
 
