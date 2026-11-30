@@ -290,6 +290,10 @@ class UnifiedAgent extends useServerAgent {
                         this.updatePostStatus(post.path, "NOTFOUND")
                         continue
                     }
+                    else if (res == "skip") {
+                        this.updatePostStatus(post.path, "PENDING")
+                        continue
+                    }
 
                     ; create pmn post if profiles exists
                     if (content["profiles"].Capacity > 0) {
