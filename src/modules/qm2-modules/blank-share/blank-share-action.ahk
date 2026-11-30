@@ -69,7 +69,12 @@ class BlankShare_Action {
 				return
 			}
 			utils.waitLoading()
-			this.makeShare(checkIn, sharesToMake ?? 0, true)
+			res := this.makeShare(checkIn, sharesToMake ?? 0, true)
+			if (res == "skip") {
+				this.end()
+				return "skip"
+			}
+
 			utils.waitLoading()
 		}
 
@@ -212,8 +217,21 @@ class BlankShare_Action {
 		utils.waitLoading()
 		Send("!s")
 		utils.waitLoading()
-		Send("!m")
+		Send("!m") ; combine
 		utils.waitLoading(500)
+
+		isOccupied := PmsImageFinder.find("info.png")
+		if (isOccupied) {
+			Send("!o")
+			utils.waitLoading()
+			Send("!c")
+			utils.waitLoading()
+			Send("!c")
+			utils.waitLoading()
+
+			return "skip"
+		}
+
 		Send("{Esc}")
 		utils.waitLoading()
 		Send("{Text}1")
