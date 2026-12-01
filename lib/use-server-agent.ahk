@@ -273,7 +273,7 @@ class useServerAgent {
             id: utils.newGuid(),
             time: A_Now,
             method: "POST",
-            bo: this.liveBO.value.name,
+            bo: this.liveBO.value ? this.liveBO.value.name : A_ComputerName,
             sender: A_ComputerName,
             content: content
         }
@@ -283,7 +283,7 @@ class useServerAgent {
             "{}\status={}&bo={}&sender={}&id={}.json", 
             pool, 
             "PENDING", 
-            this.liveBO.value.name, 
+            this.liveBO.value ? this.liveBO.value.name : A_ComputerName, 
             A_ComputerName, 
             message.id
         )
