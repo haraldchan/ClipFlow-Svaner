@@ -174,10 +174,10 @@ appInit() {
 		}
 	} until (!WinExist("app\ClipFlow_"))
 
-	; UNC_PATH := "\\10.0.2.13\fd"
-	UNC_PATH := "c:\Users\haraldchan\Code"
-	; uncScriptDir := UNC_PATH . "\19-个人文件夹\HC\Software - 软件及脚本\AHK_Scripts\ClipFlow-Svaner"
-	uncScriptDir := UNC_PATH "\ClipFlow - Svaner"
+	UNC_PATH := "\\10.0.2.13\fd"
+	; UNC_PATH := "c:\Users\haraldchan\Code"
+	uncScriptDir := UNC_PATH . "\19-个人文件夹\HC\Software - 软件及脚本\AHK_Scripts\ClipFlow - Svaner"
+	; uncScriptDir := UNC_PATH "\ClipFlow - Svaner"
 
 	if (!DirExist(uncScriptDir)) {
 		Run("C:\ClipFlow\app\ClipFlow_x86.ahk")
