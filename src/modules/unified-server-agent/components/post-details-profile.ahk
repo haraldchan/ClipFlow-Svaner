@@ -42,8 +42,7 @@ PostDetails_Profile(post) {
     renameResendPost(id) {
         loop files (agent.pool . "\*.json") {
             if (InStr(A_LoopFileFullPath, id)) {
-                status := StrSplit(A_LoopFileName, "==")[1]
-                FileMove(A_LoopFileFullPath, StrReplace(A_LoopFileFullPath, status, "RESENT"))
+                agent.updatePostStatus(A_LoopFileFullPath, "RESENT")
                 break
             }
         }
