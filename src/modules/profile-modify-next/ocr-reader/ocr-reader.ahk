@@ -1,0 +1,221 @@
+#Include passport-mrz.ahk
+
+/**
+ * 
+ * @param {Map} readGuest 
+ * @param {String} origPic
+ * @param {()=>Datebase} db
+ * @param {Func} handleListUpdate
+ */
+OcrReader(readGuest, origPic, db, handleListUpdate) {
+    if (readGuest["idNum"] == "No Data") {
+        return
+    }
+
+    Win := Svaner({
+        gui: {
+            options: "+AlwaysOnTop",
+            title: "信息详情"
+        },
+        font: {
+            name: "微软雅黑"
+        },
+    })
+    Win.gui.BackColor := "0xF9F9F9"
+
+    timeoutCount := 0
+    TIMEOUT_MAX_SECOND := 60
+
+    detectWindowIsActive(*) {
+        timeoutCount := !WinActive(Win.gui.Hwnd) ? timeoutCount + 1 : 0
+
+        if (timeoutCount >= TIMEOUT_MAX_SECOND) {
+            SetTimer(, 0)
+            Win.Destroy()
+        }
+    }
+
+    handleClose(*) {
+        handleListUpdate()
+        
+        SetTimer(detectWindowIsActive, 0)
+        Win.Destroy()
+    }
+
+    handleProfileUpdate(ctrl, _) {
+        isUpdated := true
+
+        newValue := ctrl is Gui.DateTime ? ctrl.Value : ctrl.Text
+        if (ctrl.Name == "birthday") {
+            newValue := FormatTime(newValue, "yyyy-MM-dd")
+        }
+
+        if (readGuest["guestType"] == "港澳台旅客" && ctrl.name == "addr") {
+            readGuest["region"] := ctrl.Text
+        }
+        else if (readGuest["guestType"] == "国外旅客" && ctrl.name == "addr") {
+            readGuest["country"] := ctrl.Text
+        }
+        else {
+            readGuest[ctrl.Name.toCase("camel")] := newValue
+        }
+
+        db().put(FormatTime(readGuest["regTime"], "yyyyMMdd"), readGuest)
+    }
+
+    handleProfileNameUpdate(ctrl, _) {
+        readGuest[ctrl.Name.toCase("camel")] := ctrl.Text
+        if (readGuest["guestType"] == "国外旅客") {
+            Win["name"].Value := readGuest["name"] := readGuest["nameLast"] . ", " . readGuest["nameFirst"]
+        }
+
+        db().put(FormatTime(readGuest["regTime"], "yyyyMMdd"), readGuest)
+    }
+
+    handleSave(*) {
+        res := db().add(JSON.stringify(readGuest))
+        if (res is Error) {
+            MsgBox("添加旅客失败。`n`n错误信息：`n" . res.Message, "已读取证件", "4096 T1.5 icon!")
+            return
+        }
+
+        isBirthday := readGuest["birthday"] == FormatTime(A_Now, "yyyy-MM-dd")
+        MsgBox(
+            Format("已保存信息：{1}{2}", readGuest["name"], isBirthday ? "`n`n此客人今天生日！" : ""),
+            "已读取证件",
+            isBirthday ? "T3 iconi" : "T1.5 iconi"
+        )
+
+        handleClose()
+    }
+
+    onMount() {
+        Win["orig-pic"].GetPos(,, &width)
+        Win["orig-pic-gb"].Move(,, width + 40)
+        
+        Win.Show()
+        Win.gui.GetPos(,, &winWidth)
+        Win.gui.Move(,, winWidth + 40)
+        
+        SetTimer(detectWindowIsActive, 1000)
+    }
+
+    Win.defineDirectives(
+        "@use:bold", ctrl => ctrl.SetFont("bold"),
+        "@use:pd-label", "xs10 yp+30 w65 h22 0x200 @use:bold",
+        "@use:pd-edit", "x+5 w150 h22",
+    )
+
+    idTypes := [
+        "身份证",
+        "国内护照",
+        "港澳通行证",
+        "港澳居民来往内地通行证",
+        "台湾居民来往大陆通行证",
+        "港澳台居民居住证",
+        "普通护照",
+        "外国人永久居留证",
+    ]
+
+    defineStackboxHeight() {
+        base := 320
+
+        if (readGuest["guestType"] != "内地旅客") {
+            base += 70
+        }
+
+        if (readGuest["guardianInfo"].Capacity > 0) {
+            base += 110
+        }
+
+        return base
+    }
+
+    render() {
+        StackBox(
+            Win, 
+            {
+                font: {
+                    name: "微软雅黑",
+                    options: "s12 bold"
+                },
+                groupbox: {
+                    title: "Profile 详情",
+                    options: "Section vread-detail-sb x20 w240 h" . String(defineStackboxHeight()),
+                }
+            },
+            () => [
+                ; room no.
+                Win.AddText("@use:pd-label yp+24", "房号"),
+                Win.AddEdit("vroomNum @use:pd-edit", readGuest["roomNum"]).onChange(handleProfileUpdate),
+                ; name
+                Win.AddText("@use:pd-label", "全名"),
+                Win.AddEdit("vname @use:pd-edit", readGuest["name"]).onChange(handleProfileUpdate),
+                readGuest["guestType"] != "内地旅客" && [
+                    Win.AddText("@use:pd-label", "英文姓"),
+                    Win.AddEdit("vname-last @use:pd-edit", readGuest["nameLast"]).onChange(handleProfileNameUpdate),
+                    Win.AddText("@use:pd-label", "英文名"),
+                    Win.AddEdit("vname-first @use:pd-edit", readGuest["nameFirst"]).onChange(handleProfileNameUpdate),
+                ],
+                ; gender
+                Win.AddText("@use:pd-label", "性别"),
+                Win.AddDDL("vgender x+5 w150  Choose" . (readGuest["gender"] == "男" ? 1 : 2), ["男", "女"]).onChange(handleProfileUpdate),
+                ; id type/num
+                Win.AddText("@use:pd-label", "证件信息"),
+                Win.AddDDL("vid-type x+5 w150 0x3 Choose" . (idTypes.findIndex(t => t == readGuest["idType"])), idTypes).onChange(handleProfileUpdate),
+                Win.AddEdit("vid-num @use:pd-edit xs10 yp+25 w220", readGuest["idNum"]).onChange(handleProfileUpdate),
+                ; birthday
+                Win.AddText("@use:pd-label", "生日"),
+                Win.AddDateTime("vbirthday x+5 w150 h25  Choose" . readGuest["birthday"].replace("-", "")).onChange(handleProfileUpdate),
+                ; addr
+                Win.AddText("@use:pd-label", "地址/地区"),
+                Win.AddEdit("vaddr @use:pd-edit", readGuest["addr"]).onChange(handleProfileUpdate),
+                ; tel
+                Win.AddText("@use:pd-label", "联系电话"),
+                Win.AddEdit("vtel @use:pd-edit", readGuest["tel"]).onChange(handleProfileUpdate),
+                ; guardian informations
+                readGuest["guardianInfo"].Capacity > 0 && [
+                    Win.AddText("xs10 yp+40 w205 0x10 0x200", "divider"),
+                    Win.AddText("@use:pd-label yp+10", "监护人姓名"),
+                    Win.AddEdit("vguardian-name @use:pd-edit", readGuest["guardianInfo"]["guardianName"]).onChange(handleProfileUpdate),
+                    Win.AddText("@use:pd-label", "监护人电话"),
+                    Win.AddEdit("vguardian-tel @use:pd-edit", readGuest["guardianInfo"]["guardianTel"]).onChange(handleProfileUpdate),
+                    Win.AddText("@use:pd-label", "监护人关系"),
+                    Win.AddEdit("vguardian-relation @use:pd-edit", readGuest["guardianInfo"]["guardianRelation"]).onChange(handleProfileUpdate),
+                ],
+                ; registered time
+                Win.AddText("xs10 yp+40 w205 0x10 0x200", "divider"),
+                Win.AddText("@use:pd-label yp+10", "登记时间"),
+                Win.AddDateTime("vreg-time x+5 w150 h25 Disabled Choose" . readGuest["regTime"], "yyyy/MM/dd HH:mm").onChange(handleProfileUpdate),
+                Win.AddButton("x20 h30 w110", "关 闭 (&C)").onClick(handleClose),
+                Win.AddButton("x+10 h30 w110 Default", "保 存").onClick(handleSave)
+            ]
+        )
+        StackBox(
+            Win, 
+            {
+                font: {
+                    name: "微软雅黑",
+                    options: "s12 bold"
+                },
+                groupbox: {
+                    title: "证件图片",
+                    options: (
+                        "vorig-pic-gb Section" . 
+                        " @align[y]:read-detail-sb" . 
+                        " @relative[x+5]:read-detail-sb" .
+                        " h" . String(defineStackboxHeight())
+                    )
+                }
+            },
+            () => [
+                Win.AddPic("vorig-pic xs20 yp+30 w-1 h" . (defineStackboxHeight() - 50), origPic)
+            ]
+        )
+
+        onMount()
+    }
+
+    return render()
+
+}

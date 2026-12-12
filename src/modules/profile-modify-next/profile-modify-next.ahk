@@ -14,6 +14,9 @@
 #Include macros\fill-in.ahk
 #Include macros\fill-psb.ahk
 #Include macros\waterfall.ahk
+; ocr reader
+#Include ocr-reader\ocr-reader.ahk
+#Include ocr-reader\ocr-result-parser.ahk
 
 class ProfileModifyNext {
     static name := "ProfileModifyNext"
@@ -54,7 +57,6 @@ class ProfileModifyNext {
         effect(this.usingDB, newUsingDB => (
             this.db.close(),
             !FileExist(this.%newUsingDB%.dbPath) && DirCreate("c:\ClipFlow\db\GuestProfilesDB"),
-
             this.db := Datebase(this.%newUsingDB%)
         ))
 
@@ -72,9 +74,10 @@ class ProfileModifyNext {
         })
 
         ; mount module component
-        PMN_App(App, this.title, this.switchDB.Bind(this), this.identifier)
+        PMN_App(App, this.title, this.switchDB.Bind(this), this.identifier, &handleListUpdate)
 
-        ; MigrateHelper(this.switchDB.Bind(this))
+        ; init ocr
+        this.initOcrReader(App, this.switchDB.Bind(this), handleListUpdate)
     }
 
     /**
@@ -87,5 +90,43 @@ class ProfileModifyNext {
         }
 
         return this.db
+    }
+
+    static initOcrReader(App, db, handleListUpdate) {
+        ocr := RapidOcr({ models: A_ScriptDir '\lib\RapidOcr\models' })
+
+        ; allow msg through uipi
+        DllCall('ChangeWindowMessageFilter', 'UInt', WM_DROPFILES := 0x0233, 'UInt', MSGFLT_ADD := 1)
+        DllCall('ChangeWindowMessageFilter', 'UInt', WM_COPYDATA := 0x004A, 'UInt', MSGFLT_ADD)
+        DllCall('ChangeWindowMessageFilter', 'UInt', 0x0049, 'UInt', MSGFLT_ADD)
+
+        App.gui.OnEvent("DropFiles", showOcrResult)
+        showOcrResult(gui, guiCtrl, files, x, y) {
+            if (files.Length > 1) {
+                files.Pop()
+            }
+
+            SplitPath(files[1], , , &ext)
+
+            temp := GdiImage.Process(files[1], A_Desktop "\temp." ext)
+            loop {
+                if (FileExist(temp.path)) {
+                    break
+                }
+            }
+
+            file := FileOpen(temp.path, "r")
+            data := Buffer(file.Length)
+            file.RawRead(data)
+            file.Close()
+
+            result := ocr.ocr_from_binary(data, data.Size)
+            guestProfile := OcrResultParser.parse(result)
+            if (!guestProfile) {
+                return MsgBox("无法识别此证件图片", POPUP_TITLE, "4096 icon!")
+            }
+
+            OcrReader(guestProfile, files[1], db, handleListUpdate)
+        }
     }
 }
