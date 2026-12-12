@@ -258,28 +258,36 @@ class PassportMRZ {
     /**
      * Normalize passport MRZ.
      * 
-     * Supports:
-     *   TD2: 2 x 36
-     *   TD3: 2 x 44
+     * Supports TD2 and TD3.
      * 
-     * Line 1 may have missing trailing filler characters.
-     * Line 2 must have its exact expected length.
+     * Recovery:
+     * - Internal spaces/tabs become "<"
+     * - Missing trailing padding on line 1 is restored.
+     * - Missing optional-data padding on line 2 is restored
+     *   before the final check digit(s).
+     * 
+     * @param input Raw OCR output
+     * @param format Default format for incomplete MRZ ("TD3")
      */
-    static Normalize(input) {
+    static Normalize(input, format := "TD3") {
         ; Preserve line boundaries.
-        input := Trim(input, "`r`n")
+        input := StrReplace(input, "`r")
 
         rawLines := StrSplit(input, "`n")
         lines := []
 
         for rawLine in rawLines {
-            ; Remove CR, spaces and tabs.
-            line := RegExReplace(rawLine, "[\r \t]")
+            ; Remove leading/trailing layout whitespace.
+            rawLine := Trim(rawLine, " `t")
+
+            if (rawLine = "")
+                continue
+
+            ; Internal whitespace represents a lost placeholder.
+            line := RegExReplace(rawLine, "[ \t]+", "<")
 
             line := StrUpper(line)
-
-            if (line != "")
-                lines.Push(line)
+            lines.Push(line)
         }
 
         if (lines.Length != 2)
@@ -288,47 +296,102 @@ class PassportMRZ {
         line1 := lines[1]
         line2 := lines[2]
 
-        ; Determine format from line 2.
+        ; --------------------------------------------------------
+        ; Determine format
+        ; --------------------------------------------------------
+
         if (StrLen(line2) = 36)
             format := "TD2"
         else if (StrLen(line2) = 44)
             format := "TD3"
         else
-            throw ValueError(
-                "Invalid passport MRZ line 2 length: "
-                StrLen(line2)
-            )
+            format := StrUpper(format)
+
+        if (format != "TD2" && format != "TD3")
+            throw ValueError("Unsupported passport format: " format)
 
         expectedLength := format = "TD2" ? 36 : 44
 
-        ; Line 2 must be complete.
-        if (StrLen(line2) != expectedLength)
-            throw ValueError("Invalid line 2 length.")
+        ; Number of trailing check digits on line 2.
+        suffixLength := format = "TD2" ? 1 : 2
 
-        ; Line 1 cannot exceed the expected length.
+        ; --------------------------------------------------------
+        ; Validate line 1
+        ; --------------------------------------------------------
+
         if (StrLen(line1) > expectedLength)
             throw ValueError("Line 1 exceeds expected length.")
 
-        ; Require at least the document code and issuing country.
         if (StrLen(line1) < 5)
             throw ValueError("Line 1 is too short.")
 
-        ; Restore missing trailing filler characters.
+        ; Restore trailing name-field padding.
         missing := expectedLength - StrLen(line1)
 
         Loop missing
             line1 .= "<"
 
-        ; Validate characters.
+        ; --------------------------------------------------------
+        ; Validate line 2
+        ; --------------------------------------------------------
+
+        if (StrLen(line2) > expectedLength)
+            throw ValueError("Line 2 exceeds expected length.")
+
+        ; First 28 characters contain fixed-position fields.
+        ; Remaining characters contain optional data and checksums.
+        if (StrLen(line2) < 28 + suffixLength)
+            throw ValueError("Line 2 is too short for recovery.")
+
+        ; Preserve the final check digit(s).
+        suffix := SubStr(
+            line2,
+            StrLen(line2) - suffixLength + 1,
+            suffixLength
+        )
+
+        ; Check digits must be numeric.
+        if !RegExMatch(suffix, "^\d{" suffixLength "}$")
+            throw ValueError("Missing or invalid final check digit(s).")
+
+        ; Extract optional data.
+        optionalData := SubStr(
+            line2,
+            29,
+            StrLen(line2) - 28 - suffixLength
+        )
+
+        ; Restore missing filler characters in optional data.
+        missing := expectedLength - StrLen(line2)
+
+        filler := ""
+
+        Loop missing
+            filler .= "<"
+
+        ; Reconstruct line 2 without shifting check digits.
+        line2 :=
+            SubStr(line2, 1, 28)
+            . optionalData
+            . filler
+            . suffix
+
+        ; --------------------------------------------------------
+        ; Validate characters
+        ; --------------------------------------------------------
+
         if !RegExMatch(line1, "^[A-Z0-9<]+$")
             throw ValueError("Invalid characters in line 1.")
 
         if !RegExMatch(line2, "^[A-Z0-9<]+$")
             throw ValueError("Invalid characters in line 2.")
 
-        ; Passport document code must start with P.
         if (SubStr(line1, 1, 1) != "P")
             throw ValueError("Not a passport MRZ.")
+
+        ; --------------------------------------------------------
+        ; Return normalized data
+        ; --------------------------------------------------------
 
         return Map(
             "Format", format,
