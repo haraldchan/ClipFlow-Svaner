@@ -9,7 +9,10 @@ App(App) {
 	modules := OrderedMap(
 		ProfileModifyNext, {
 			name: ProfileModifyNext.name,
-			tabComponents: Map("后台服务", ServerAgentPanel)
+			tabComponents: Map(
+				"OCR/核对设置", OcrReaderSettings,
+				"后台服务", ServerAgentPanel
+			)
 		},
 		ProfileModify_Group, {
 			name: ProfileModify_Group.name,

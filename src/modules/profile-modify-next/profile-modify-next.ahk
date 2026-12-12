@@ -15,8 +15,12 @@
 #Include macros\fill-psb.ahk
 #Include macros\waterfall.ahk
 ; ocr reader
-#Include ocr-reader\ocr-reader.ahk
+#Include ocr-reader\read-details.ahk
 #Include ocr-reader\ocr-result-parser.ahk
+#Include ocr-reader\passport-mrz.ahk
+#Include ocr-reader\ocr-reader-settings.ahk
+#Include ocr-reader\reader-service-handler.ahk
+
 
 class ProfileModifyNext {
     static name := "ProfileModifyNext"
@@ -126,7 +130,7 @@ class ProfileModifyNext {
                 return MsgBox("无法识别此证件图片", POPUP_TITLE, "4096 icon!")
             }
 
-            OcrReader(guestProfile, files[1], db, handleListUpdate)
+            ReadDetails(guestProfile, files[1], db, handleListUpdate)
         }
     }
 }
