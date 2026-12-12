@@ -285,7 +285,7 @@ class Datebase extends SQLite {
             (
                 SELECT *
                 FROM guests_{1}
-                WHERE {2} LIKE ?
+                WHERE (roomNum LIKE ? OR roomNum IS NULL)
                     AND regTime >= ?
                 ORDER BY regTime DESC
             )",
@@ -331,7 +331,6 @@ class Datebase extends SQLite {
         }
 
         this.finalize(stmt)
-
         return result
     }
 
