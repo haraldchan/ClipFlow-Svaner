@@ -1,5 +1,3 @@
-#Include passport-mrz.ahk
-
 /**
  * 
  * @param {Map} readGuest 
@@ -7,7 +5,7 @@
  * @param {()=>Datebase} db
  * @param {Func} handleListUpdate
  */
-OcrReader(readGuest, origPic, db, handleListUpdate) {
+ReadDetails(readGuest, origPic, db, handleListUpdate) {
     if (readGuest["idNum"] == "No Data") {
         return
     }
