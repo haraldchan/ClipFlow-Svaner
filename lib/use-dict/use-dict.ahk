@@ -19,8 +19,8 @@ class useDict {
         this.regionISO := JSON.parse(FileRead(this.DICT_PATH . "\region-iso.json", "UTF-8"))
         this.regionISO.Default := ""
 
-        list := JSON.parse(FileRead(this.DICT_PATH . "\iso-3166-1.json", "UTF-8"))
-        this.regionISOalpha3 := Map(list.map(region => [region["alpha3"], region["nameCN"]]).flat()*)
+        this.iso3661List := JSON.parse(FileRead(this.DICT_PATH . "\iso-3166-1.json", "UTF-8"))
+        this.regionISOalpha3 := Map(this.iso3661List.map(region => [region["alpha3"], region["nameCN"]]).flat()*)
         this.regionISOalpha3.Default := ""
 
         this.provinces := JSON.parse(FileRead(this.DICT_PATH . "\provinces.json", "UTF-8"))
@@ -170,7 +170,7 @@ class useDict {
         fullNameRonamized := this.fetchPinyinCantonese(fullname)
         if (fullNameRonamized.includes("無法翻譯")) {
             fullnamePinyin := this.getFullnamePinyin(fullname)
-            return [fullnamePinyin[1].trim(), fullnamePinyin[2].trim()]
+            return [fullnamePinyin[1].trim() "(港澳拼音无法获取，请修正)", fullnamePinyin[2].trim()]
         }
 
         if (this.doubleLastName.Has(fullname.substr(1, 2))) {
