@@ -111,6 +111,10 @@ class ProfileModifyNext {
             }
 
             SplitPath(files[1], , , &ext)
+            if (!["jpg", "jpeg", "gif", "png", "tiff", "bmp", "ico"].find(e => e == ext)) {
+                Msgbox("不支持此文件格式", POPUP_TITLE, "4096 T1 icon!")
+                return
+            }
 
             temp := GdiImage.Process(files[1], A_Desktop "\temp." ext)
             loop {
