@@ -10,4 +10,5 @@
 #Include suspend-controller.ahk
 #Include socket.ahk
 #Include RapidOcr\RapidOcr.ahk
-#Include passport-mrz.ahk
+#Include ws-min.ahk
+#Include gdi-image.ahk
