@@ -4,7 +4,7 @@
  * @param {()=>Datebase} db 
  * @param {String} identifier 
  */
-PMN_App(App, moduleTitle, db, identifier) {
+PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
     ; server agent delegate/ enable QM2 panel
     isDelegate := signal(false)
     effect(isDelegate, curIsDelegate => App["guest-profile-list"].Move(, , curIsDelegate ? 470 : 658))
@@ -262,6 +262,7 @@ PMN_App(App, moduleTitle, db, identifier) {
         listContent.set(loadedItems)
         App["select-all-btn"].Value := false
     }
+    handleListUpdate := handleListContentUpdate
 
     ; detect age for specific service 
     ELDERLY_AGE := 60
