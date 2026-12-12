@@ -8,6 +8,12 @@
 
 class WebSocket {
 	doc := "", BlockSleep := 50, Timeout := 15000
+
+	static CONNECTING := 0
+	static OPEN := 1
+	static CLOSING := 2
+	static CLOSED := 3
+
 	/**
 	 * ```
 	 * WebSocket("ws://xxx.xx.xx.xx:xxxx", {Message: (self,data)=>MsgBox(data), Close: (*)=>Msgbox("websocket close")})
@@ -22,64 +28,64 @@ class WebSocket {
 	 * @param {Object} [Callbacks] 
 	 * @param {Integer} [Timeout]
 	 * ```
-	 * WebSocket("ws://xxx.xx.xx.xx:xxxx", {Message: (self,data)=>MsgBox(data), Close: (*)=>Msgbox("websocket close")})
-	 * 
-
 	 */
 	__New(ws_url, Callbacks := "", Timeout := "") {
 		this.doc := ComObject("htmlfile"), this.doc.write("
-			(
-				<meta http-equiv='X-UA-Compatible'content='IE=edge'>
-				<body>
-				<script>
-					errorinfo='';
-					
-					function tojson(obj) {
-						var keys=[];
-						for (k in obj) {
-							if (typeof obj[k]!=='function') {
-								keys.push(k);
-							}
-						};
-						return JSON.stringify(obj,keys);
-					}
-					
-					function Connectsocket(url) { 
-						errorinfo='';
-						try {
-							url = typeof url== 'undefined' || url == '' ? ws.url : url;
-							ws = new WebSocket(url);
-							
-							ws.onopen = function(event) {
-								ahk_event('Open',tojson(event));
-							};
-							
-							ws.onclose = function(event) {
-								ahk_event('Close',tojson(event));
-							};
-							
-							ws.onerror = function(event) {
-								ahk_event('Error',tojson(event));
-							};
-							
-							ws.onmessage = function(event) {
-								ahk_event('Message',event.data);
-							};
-						} catch(err) {
-							errorinfo = err.message;
+		(
+			<meta http-equiv='X-UA-Compatible'content='IE=edge'>
+			<body>
+			<script>
+				errorinfo='';
+				
+				function tojson(obj) {
+					var keys=[];
+					for (k in obj) {
+						if (typeof obj[k]!=='function') {
+							keys.push(k);
 						}
+					};
+					return JSON.stringify(obj,keys);
+				}
+				
+				function Connectsocket(url) { 
+					errorinfo='';
+					try {
+						url = typeof url== 'undefined' || url == '' ? ws.url : url;
+						ws = new WebSocket(url);
+						
+						ws.onopen = function(event) {
+							ahk_event('Open',tojson(event));
+						};
+						
+						ws.onclose = function(event) {
+							ahk_event('Close',tojson(event));
+						};
+						
+						ws.onerror = function(event) {
+							ahk_event('Error',tojson(event));
+						};
+						
+						ws.onmessage = function(event) {
+							ahk_event('Message',event.data);
+						};
+					} catch(err) {
+						errorinfo = err.message;
 					}
-				</script>
-				</body>
-			)")
+				}
+			</script>
+			</body>
+		)")
 		if IsObject(Callbacks)
 			for k, v in Type(Callbacks) = "Map" ? Callbacks : Callbacks.OwnProps()
 				RegExMatch(k, "i)(Open|Close|Message|Error)", &mat) ? (this.%"on" mat[1]% := v) : ""
-		this.doc.parentWindow.ahk_event := ObjBindMethod(this, "onEvent"), this.Timeout := IsInteger(Timeout) ? Timeout : this.Timeout, this.Connect(ws_url)
+		this.doc.parentWindow.ahk_event := ObjBindMethod(this, "onEvent")
+		this.Timeout := IsInteger(Timeout) ? Timeout : this.Timeout
+		
+		this.Connect(ws_url)
 	}
 
 	__Delete() => (this.doc := (this.readyState = 1) ? (this.Disconnect(), "") : "")
-	
+
 	Connect(ws_url := "") {
 		this.doc.parentWindow.Connectsocket(ws_url), err := this.doc.parentWindow.errorinfo, endt := A_TickCount + this.Timeout
 		switch err
@@ -101,21 +107,25 @@ class WebSocket {
 	}
 
 	Disconnect() => ((this.readyState = 1) ? this.doc.parentWindow.ws.close() : "")
-	
+
 	Send(Data) => this.doc.parentWindow.ws.send(Data)
-	
+
 	onEvent(EventName, Event) {
 		callback := "on" EventName
 
-		if this.HasProp(callback)
-			try this.%callback%(this, Event)
+		if this.HasProp(callback) {
+			fn := this.%callback%
+			fn.Call(this, Event)
+		}
 	}
-	
+
 	bufferedAmount => this.doc.parentWindow.ws.bufferedAmount
-	
+
 	readyState => this.doc.parentWindow.ws.readyState
-	
+
 	protocol => this.doc.parentWindow.ws.protocol
-	
+
 	url => this.doc.parentWindow.ws.url
+
+	debug => this.doc.parentWindow.errorinfo
 }
