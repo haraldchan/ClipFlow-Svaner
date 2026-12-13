@@ -22,8 +22,8 @@ ServerAgentPanel(App) {
     }
 
     global agent := UnifiedAgent({
-        pool: serverConfig["host"] . "\pmn-pool",
-        qmPool: serverConfig["host"] . "\qm-pool",
+        pool: serverConfig["host"] . "\new-pmn-pool",
+        qmPool: serverConfig["host"] . "\new-qm-pool",
         landowPool: serverConfig["host"] . "\landow-pool",
         interval: 3000,
         expiration: 480,
