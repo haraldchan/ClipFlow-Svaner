@@ -3,7 +3,7 @@
  * @param {Svaner} App 
  */
 OcrReaderSettings(App) {
-    rsh := signal("")
+    rsh := ReaderServiceHandler()
 
     connStatus := signal("未连接")
     connStatusFontStyles := Map(
@@ -14,32 +14,33 @@ OcrReaderSettings(App) {
         "default", "norm cBlack"
     )
 
+    effect(rsh.port, notifyConn)
+    notifyConn(curPort) {
+        connStatus.set(!curPort ? "无服务在线" : "● 已连接")
+    }
+
     handleReconnect(ctrl, _) {
         connStatus.set("连接中...")
 
-        if (!rsh.value) {
-            rsh.set(ReaderServiceHandler())
-        }
-
         if (ctrl is Gui.DDL) {
-            rsh.value.connect(Ctrl.Text.split(":")[2])
+            rsh.connect(Ctrl.Text.split(":")[2])
         }
         else if (ctrl is Gui.Text) {
-            rsh.value.findService()
+            rsh.findService()
 
-            index := ReaderServiceHandler.portsWithMakers.keys().findIndex(p => p == rsh.value.port)
+            index := ReaderServiceHandler.portsWithMakers.keys().findIndex(p => p == rsh.port.value)
             App["service-selector"].Choose(index)
         }
-        connStatus.set(!rsh.value.port ? "无服务在线" : "● 已连接")
+        ; connStatus.set(!rsh.port.value ? "无服务在线" : "● 已连接")
     }
 
     handleSendCommand(ctrl, _) {
-        if (!rsh.value) {
+        if (!rsh.port.value) {
             MsgBox("服务未连接", POPUP_TITLE, "4096 T1 iconx")
             return
         }
 
-        rsh.value.ws.send(JSON.stringify({ command: ctrl.Name.replace("-btn") }))
+        rsh.ws.send(JSON.stringify({ command: ctrl.Name.replace("-btn") }))
     }
 
     App.defineDirectives(

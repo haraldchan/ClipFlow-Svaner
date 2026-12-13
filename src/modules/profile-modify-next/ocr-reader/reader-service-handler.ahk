@@ -8,7 +8,7 @@ class ReaderServiceHandler {
 
     __New() {
         ReaderServiceHandler.portsWithMakers.default := ""
-        this.port := ""
+        this.port := signal("")
         this.maker := ""
 
         ; foundWS := this.findService()
@@ -32,13 +32,13 @@ class ReaderServiceHandler {
     }
 
     onOpenCallback(port) {
-        this.port := port
+        this.port.set(port)
         this.maker := ReaderServiceHandler.portsWithMakers[port]
         ; TrayTip("已连接至 " port ":" ReaderServiceHandler.portsWithMakers[port])
     }
 
     onCloseCallback() {
-        this.port := ""
+        this.port.set("")
         this.maker := ""
         ; TrayTip("已断开连接")
     }
@@ -50,7 +50,7 @@ class ReaderServiceHandler {
 
         for (port, maker in ReaderServiceHandler.portsWithMakers) {
             ws := this.connect(port)
-            if (this.port) {
+            if (this.port.value) {
                 this.ws := ws
                 return ws
             }
