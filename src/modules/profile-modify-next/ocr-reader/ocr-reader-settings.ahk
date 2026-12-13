@@ -19,6 +19,8 @@ OcrReaderSettings(App) {
         connStatus.set(!curPort ? "无服务在线" : "● 已连接")
     }
 
+    ; effect(rsh.currentMessage, msg => MsgBox(JSON.stringify(msg)))
+
     handleReconnect(ctrl, _) {
         connStatus.set("连接中...")
 
@@ -31,7 +33,6 @@ OcrReaderSettings(App) {
             index := ReaderServiceHandler.portsWithMakers.keys().findIndex(p => p == rsh.port.value)
             App["service-selector"].Choose(index)
         }
-        ; connStatus.set(!rsh.port.value ? "无服务在线" : "● 已连接")
     }
 
     handleSendCommand(ctrl, _) {
@@ -81,7 +82,6 @@ OcrReaderSettings(App) {
                     () => [
                         App.AddButton("vread-btn xs10 yp+20 w130 h30", "读 取 证 件").onClick(handleSendCommand),
                         App.AddButton("vscan-btn x+20 w130 h30", "扫 描 证 件").onClick(handleSendCommand),
-                        ; App.AddButton("x+5 w80 h100", "扫描证件"),
                     ]
                 )
             ]
