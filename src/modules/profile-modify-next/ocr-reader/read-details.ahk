@@ -87,9 +87,39 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
         handleClose()
     }
 
+
+    handlePicRotate(ctrl, _) {
+        prevPicPath := Win["id-pic"].Value
+
+        GdiImage.Rotate(prevPicPath, ctrl.Name == "rt-left" ? 270 : 90)
+        origPicOrientation := match(origPicOrientation, Map(
+            "up", ctrl.Name == "rt-left" ? "left" : "right",
+            "left", ctrl.Name == "rt-left" ? "down" : "up",
+            "right", ctrl.Name == "rt-left" ? "up" : "down",
+            "down", ctrl.Name == "rt-left" ? "right" : "left" 
+        ))
+        
+        calcWidth := (origPicOrientation == "up" || origPicOrientation == "down") ? origPicWidth : (origPicHeight / (origPicWidth / origPicHeight))
+        Win["id-pic"].Move(,, calcWidth)
+        Win["id-pic-gb"].Move(,, calcWidth + 40)
+        Win.gui.Move(,, calcWidth + 350)
+
+        Win["id-pic"].Value  := prevPicPath
+    }
+
+    handleRedoOcr(*) {
+        Win.Hide()
+        ProfileModifyNext.showOcrResult(,, [origPic])
+        handleClose()
+    }
+
+    origPicWidth := origPicHeight := 0
+    origPicOrientation := "up"
     onMount() {
-        Win["orig-pic"].GetPos(,, &width)
-        Win["orig-pic-gb"].Move(,, width + 40)
+        Win["id-pic"].GetPos(,, &width, &height)
+        origPicWidth := width
+        origPicHeight := height
+        Win["id-pic-gb"].Move(,, width + 40)
         
         Win.Show()
         Win.gui.GetPos(,, &winWidth)
@@ -185,8 +215,8 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 Win.AddText("xs10 yp+40 w205 0x10 0x200", "divider"),
                 Win.AddText("@use:pd-label yp+10", "登记时间"),
                 Win.AddDateTime("vreg-time x+5 w150 h25 Disabled Choose" . readGuest["regTime"], "yyyy/MM/dd HH:mm").onChange(handleProfileUpdate),
-                Win.AddButton("x20 h30 w110", "关 闭 (&C)").onClick(handleClose),
-                Win.AddButton("x+10 h30 w110 Default", "保 存").onClick(handleSave)
+                Win.AddButton("vclose-btn x20 h30 w115", "关 闭 (&C)").onClick(handleClose),
+                Win.AddButton("x+10 h30 w115 Default", "保 存").onClick(handleSave)
             ]
         )
         StackBox(
@@ -199,7 +229,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 groupbox: {
                     title: "证件图片",
                     options: (
-                        "vorig-pic-gb Section" . 
+                        "vid-pic-gb Section" . 
                         " @align[y]:read-detail-sb" . 
                         " @relative[x+5]:read-detail-sb" .
                         " h" . String(defineStackboxHeight())
@@ -207,7 +237,11 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 }
             },
             () => [
-                Win.AddPic("vorig-pic xs20 yp+30 w-1 h" . (defineStackboxHeight() - 50), origPic)
+                Win.AddPic("vid-pic xs20 yp+30 w-1 h" . (defineStackboxHeight() - 50), origPic)
+                   .onDoubleClick((*) => Run(origPic), Win.Opt("-AlwaysOnTop")),
+                Win.AddButton("vrt-left @align[y]:close-btn @align[x]:id-pic-gb h30 w30", "↺").SetFont("s13").onClick(handlePicRotate),
+                Win.AddButton("vrt-right @align[y]:close-btn x+5 h30 w30", "↻").SetFont("s13").onClick(handlePicRotate),
+                Win.AddButton("@align[y]:close-btn x+5 h30 w110", "重新识别").onClick(handleRedoOcr),
             ]
         )
 
