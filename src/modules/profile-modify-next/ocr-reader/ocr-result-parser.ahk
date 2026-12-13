@@ -1,15 +1,44 @@
 class OcrResultParser {
-    static parse(rawText) {
-        if (rawText.includes("公民身份号码")) {
-            return this.constructIdcLikeID(rawText)
+    static ocr := RapidOcr({ models: A_ScriptDir '\lib\RapidOcr\models' })
+
+    static getRawText(imageFile) {
+        SplitPath(imageFile, , , &ext)
+        temp := GdiImage.Process(imageFile, A_Desktop "\temp." ext)
+        loop {
+            if (FileExist(temp.path)) {
+                break
+            }
         }
 
-        if (rawText.includes("港澳") || rawText.includes("台湾")) {
-            return this.constructHkMoTwID(rawText)
-        }
+        file := FileOpen(temp.path, "r")
+        data := Buffer(file.Length)
+        file.RawRead(data)
+        file.Close()
+        FileDelete(temp.path)
 
-        if (rawText.toLower().includes("ssport")) {
-            return this.constructPassport(rawText)
+        result := this.ocr.ocr_from_binary(data, data.Size)
+        return result
+    }
+
+    static parse(imgFile) {
+        rawText := this.getRawText(imgFile)
+
+        try {
+            if (rawText.includes("公民身份号码")) {
+                return this.constructIdcLikeID(rawText)
+            }
+
+            if (rawText.includes("港澳") || rawText.includes("台湾")) {
+                return this.constructHkMoTwID(rawText)
+            }
+
+            if (rawText.toLower().includes("ssport")) {
+                return this.constructPassport(rawText)
+            }       
+        }
+        catch Error as err {
+            throw err
+            ; return err
         }
     }
 
@@ -123,7 +152,7 @@ class OcrResultParser {
 
     static constructPassport(rawText) {
         lines := rawText.split("`n")
-        isChinese := rawText.includes("CHN")
+        isChinese := rawText.includes("中华人民共和国")
 
         guest := Map(
             "addr", "",
