@@ -79,9 +79,10 @@ class ProfileModifyNext {
 
         ; mount module component
         PMN_App(App, this.title, this.switchDB.Bind(this), this.identifier, &handleListUpdate)
+        this.handleListUpdate := handleListUpdate
 
         ; init ocr
-        this.initOcrReader(App, this.switchDB.Bind(this), handleListUpdate)
+        this.enableDropFiles(App)
     }
 
     /**
@@ -96,45 +97,46 @@ class ProfileModifyNext {
         return this.db
     }
 
-    static initOcrReader(App, db, handleListUpdate) {
-        ocr := RapidOcr({ models: A_ScriptDir '\lib\RapidOcr\models' })
-
+    static enableDropFiles(App) {
         ; allow msg through uipi
         DllCall('ChangeWindowMessageFilter', 'UInt', WM_DROPFILES := 0x0233, 'UInt', MSGFLT_ADD := 1)
         DllCall('ChangeWindowMessageFilter', 'UInt', WM_COPYDATA := 0x004A, 'UInt', MSGFLT_ADD)
         DllCall('ChangeWindowMessageFilter', 'UInt', 0x0049, 'UInt', MSGFLT_ADD)
 
-        App.gui.OnEvent("DropFiles", showOcrResult)
-        showOcrResult(gui, guiCtrl, files, x, y) {
-            if (files.Length > 1) {
-                files.Pop()
+        App.gui.OnEvent("DropFiles", ObjBindMethod(this, "showOcrResult"))
+    }
+
+    static showOcrResult(gui := "", guiCtrl := "", files := "", x := "", y := "") {
+        if (files.Length > 1) {
+            files.Pop()
+        }
+
+        SplitPath(files[1], , , &ext)
+        if (!["jpg", "jpeg", "gif", "png", "tiff", "bmp", "ico"].find(e => e == ext)) {
+            Msgbox("不支持此文件格式", POPUP_TITLE, "4096 T1 icon!")
+            return
+        }
+
+        img := files[1]
+
+        loop 4 {
+            guestProfile := OcrResultParser.parse(img)
+            if (guestProfile && !(guestProfile is Error)) {
+                break
+            }
+            else {
+                GdiImage.Rotate(img, 90)
             }
 
-            SplitPath(files[1], , , &ext)
-            if (!["jpg", "jpeg", "gif", "png", "tiff", "bmp", "ico"].find(e => e == ext)) {
-                Msgbox("不支持此文件格式", POPUP_TITLE, "4096 T1 icon!")
+            if (A_Index == 4) {
+                MsgBox("无法正确识别此证件图片", POPUP_TITLE, "4096 icon!")
                 return
             }
-
-            temp := GdiImage.Process(files[1], A_Desktop "\temp." ext)
-            loop {
-                if (FileExist(temp.path)) {
-                    break
-                }
-            }
-
-            file := FileOpen(temp.path, "r")
-            data := Buffer(file.Length)
-            file.RawRead(data)
-            file.Close()
-
-            result := ocr.ocr_from_binary(data, data.Size)
-            guestProfile := OcrResultParser.parse(result)
-            if (!guestProfile) {
-                return MsgBox("无法识别此证件图片", POPUP_TITLE, "4096 icon!")
-            }
-
-            ReadDetails(guestProfile, files[1], db, handleListUpdate)
         }
+        if (!guestProfile) {
+            MsgBox("无法正确识别此证件图片，请目视补全信息", POPUP_TITLE, "4096 icon!")
+        }
+
+        ReadDetails(guestProfile, files[1], this.switchDB.Bind(this), ObjBindMethod(this, "handleListUpdate"))
     }
 }
