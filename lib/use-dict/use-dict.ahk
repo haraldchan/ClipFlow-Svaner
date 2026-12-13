@@ -74,7 +74,12 @@ class useDict {
         whr := ComObject("WinHttp.WinHttpRequest.5.1")
 
         whr.Open("POST", url, false)
-        whr.Send()
+        try {
+            whr.Send()
+        }
+        catch {
+            return "<无法识别拼音>"
+        }
         whr.WaitForResponse()
         page := whr.ResponseText
         pinyinWithPhonetic := page.split('<span class="pinyin">')[2].split("</span>")[1].replaceThese(["[", "]"], "").trim()
@@ -112,11 +117,15 @@ class useDict {
         html := ComObject("HTMLFile")
 
         whr.Open("POST", url, false)
-        whr.Send()
+        try {
+            whr.Send()
+        }
+        catch Error as err {
+            return err
+        }
         whr.WaitForResponse()
         page := whr.ResponseText
         
-
         html.Write(page)        
         tds := html.GetElementsByTagName("td")
         loop tds.Length {
@@ -168,7 +177,7 @@ class useDict {
      */
     getFullnamePinyinCantonese(fullname) {
         fullNameRonamized := this.fetchPinyinCantonese(fullname)
-        if (fullNameRonamized.includes("無法翻譯")) {
+        if (fullNameRonamized is String && fullNameRonamized.includes("無法翻譯") || fullNameRonamized is Error) {
             fullnamePinyin := this.getFullnamePinyin(fullname)
             return [fullnamePinyin[1].trim() "(港澳拼音无法获取，请修正)", fullnamePinyin[2].trim()]
         }
