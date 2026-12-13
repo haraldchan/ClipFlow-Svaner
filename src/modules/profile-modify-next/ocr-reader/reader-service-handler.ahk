@@ -10,21 +10,15 @@ class ReaderServiceHandler {
         ReaderServiceHandler.portsWithMakers.default := ""
         this.port := signal("")
         this.maker := ""
-
-        ; foundWS := this.findService()
-        ; if (!foundWS) {
-        ;     Msgbox("证件读卡机服务不在线")
-        ; }
-
         this.ws := ""
-        this.currentMesssage := ""
+        this.currentMessage := signal("", { forceUpdate: true })
     }
 
     connect(port) {
         return WebSocket(
             "ws://127.0.0.1:" port, 
             {
-                Message: (self, data) => this.currentMessage := data,
+                Message: (self, data) => this.currentMessage.set(data),
                 Open: (*) => this.onOpenCallback(port),
                 Close: (*) => this.onCloseCallback(),
             }, 
@@ -56,6 +50,6 @@ class ReaderServiceHandler {
             }
         }
 
-        return false
+        this.port.set(0)
     }
 }
