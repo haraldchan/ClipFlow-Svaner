@@ -118,7 +118,7 @@ GuestProfileDetails(selectedGuest, db, handleFillin, handleListUpdate) {
 
     Win.defineDirectives(
         "@use:bold", ctrl => ctrl.SetFont("bold"),
-        "@use:pd-label", "xs10 yp+30 w65 h22 0x200 @use:bold",
+        "@use:pd-label", "xs10 yp+30 w70 h22 0x200 @use:bold",
         "@use:pd-edit", "x+5 w150 h22 ReadOnly",
     )
 
@@ -155,7 +155,7 @@ GuestProfileDetails(selectedGuest, db, handleFillin, handleListUpdate) {
             },
             groupbox: {
                 title: "Profile 详情",
-                options: "Section x20 w240 " . defineStackboxHeight(),
+                options: "Section x20 w245 " . defineStackboxHeight(),
             }
         },
             () => [
@@ -205,8 +205,8 @@ GuestProfileDetails(selectedGuest, db, handleFillin, handleListUpdate) {
                 Win.AddDateTime("vreg-time x+5 w150 h25 Disabled Choose" . selectedGuest["regTime"], "yyyy/MM/dd HH:mm").onChange(handleProfileUpdate),
             ]
         )
-        Win.AddButton("x20 h30 w110", "关 闭 (&C)").onClick(handleClose)
-        Win.AddButton("x+10 h30 w110 Default", "{1}", fillMode)
+        Win.AddButton("x20 h30 w115", "关 闭 (&C)").onClick(handleClose)
+        Win.AddButton("x+15 h30 w115 Default", "{1}", fillMode)
             .onClick(fillInfo)
             .onContextMenu(handleFillModeSwitch)
 
