@@ -6,6 +6,8 @@
  * @param {Func} handleListUpdate
  */
 ReadDetails(readGuest, origPic, db, handleListUpdate) {
+    winTitle := "OCR 证件信息"
+
     if (readGuest["idNum"] == "No Data") {
         return
     }
@@ -13,7 +15,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
     Win := Svaner({
         gui: {
             options: "+AlwaysOnTop",
-            title: "信息详情"
+            title: winTitle
         },
         font: {
             name: "微软雅黑"
@@ -33,8 +35,10 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
         }
     }
 
-    handleClose(*) {
-        handleListUpdate()
+    handleClose(updateList := true) {
+        if (updateList) {
+            handleListUpdate()
+        }
         
         SetTimer(detectWindowIsActive, 0)
         Win.Destroy()
@@ -71,16 +75,25 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
     }
 
     handleSave(*) {
+        if (readGuest["guardianInfo"].Capacity > 0) {
+            for (key, val in readGuest["guardianInfo"]) {
+                if (!val) {
+                    MsgBox("未成年客人必须填写监护人相关信息", winTitle, "4096 icon!")
+                    return
+                }
+            }
+        }
+
         res := db().add(JSON.stringify(readGuest))
         if (res is Error) {
-            MsgBox("添加旅客失败。`n`n错误信息：`n" . res.Message, "已读取证件", "4096 T1.5 icon!")
+            MsgBox("添加旅客失败。`n`n错误信息：`n" . res.Message, winTitle, "4096 T1.5 icon!")
             return
         }
 
         isBirthday := readGuest["birthday"] == FormatTime(A_Now, "yyyy-MM-dd")
         MsgBox(
             Format("已保存信息：{1}{2}", readGuest["name"], isBirthday ? "`n`n此客人今天生日！" : ""),
-            "已读取证件",
+            winTitle,
             isBirthday ? "T3 iconi" : "T1.5 iconi"
         )
 
@@ -110,7 +123,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
     handleRedoOcr(*) {
         Win.Hide()
         ProfileModifyNext.showOcrResult(,, [origPic])
-        handleClose()
+        handleClose(false)
     }
 
     origPicWidth := origPicHeight := 0
@@ -130,7 +143,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
 
     Win.defineDirectives(
         "@use:bold", ctrl => ctrl.SetFont("bold"),
-        "@use:pd-label", "xs10 yp+30 w65 h22 0x200 @use:bold",
+        "@use:pd-label", "xs10 yp+30 w70 h22 0x200 @use:bold",
         "@use:pd-edit", "x+5 w150 h22",
     )
 
@@ -169,7 +182,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 },
                 groupbox: {
                     title: "Profile 详情",
-                    options: "Section vread-detail-sb x20 w240 h" . String(defineStackboxHeight()),
+                    options: "Section vread-detail-sb x20 w245 h" . String(defineStackboxHeight()),
                 }
             },
             () => [
@@ -215,8 +228,8 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 Win.AddText("xs10 yp+40 w205 0x10 0x200", "divider"),
                 Win.AddText("@use:pd-label yp+10", "登记时间"),
                 Win.AddDateTime("vreg-time x+5 w150 h25 Disabled Choose" . readGuest["regTime"], "yyyy/MM/dd HH:mm").onChange(handleProfileUpdate),
-                Win.AddButton("vclose-btn x20 h30 w115", "关 闭 (&C)").onClick(handleClose),
-                Win.AddButton("x+10 h30 w115 Default", "保 存").onClick(handleSave)
+                Win.AddButton("vclose-btn x20 h30 w115", "关 闭 (&C)").onClick((*) => handleClose(false)),
+                Win.AddButton("x+15 h30 w115 Default", "保 存").onClick(handleSave)
             ]
         )
         StackBox(
@@ -231,7 +244,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                     options: (
                         "vid-pic-gb Section" . 
                         " @align[y]:read-detail-sb" . 
-                        " @relative[x+5]:read-detail-sb" .
+                        " @relative[x+10]:read-detail-sb" .
                         " h" . String(defineStackboxHeight())
                     )
                 }
