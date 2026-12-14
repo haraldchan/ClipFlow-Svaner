@@ -454,7 +454,7 @@ class HistoryCard extends HTMLElement {
 		this.sendBtn.addEventListener('click', async () => {
 			const sendClip = {
 				identifier: identifier,
-				tsId: Date.now(),
+				tsId: self.crypto.randomUUID(),
 				curPhoto: HistoryCard.selectedHistoryData.curPhoto,
 				name: HistoryCard.selectedHistoryData.name ?? '',
 				lastName: HistoryCard.selectedHistoryData.lastName ?? '',

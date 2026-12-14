@@ -144,7 +144,7 @@ class ActionBar extends HTMLElement {
 
             const sendClip = {
                 identifier: identifier,
-                tsId: Date.now(),
+                tsId: self.crypto.randomUUID(),
                 curPhoto: currentData.curPhoto,
                 name: currentData.name ?? '',
                 lastName: currentData.lastName ?? '',
