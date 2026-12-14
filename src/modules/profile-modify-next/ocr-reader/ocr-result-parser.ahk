@@ -37,9 +37,21 @@ class OcrResultParser {
             }       
         }
         catch Error as err {
-            throw err
-            ; return err
+            return err
         }
+    }
+
+    static getAge(birthday) {
+        fmtBirthday := birthday.replace("-")
+        age := A_Year - fmtBirthday.toFormat("yyyy")
+
+        hasHadBirthday := A_MM > fmtBirthday.toFormat("MM") || 
+        (
+            A_MM == fmtBirthday.toFormat("MM") &&
+            A_MDay >= fmtBirthday.toFormat("dd")
+        )
+
+        return hasHadBirthday ? age - 1 : age
     }
 
     static constructIdcLikeID(rawText) {
@@ -78,6 +90,13 @@ class OcrResultParser {
             .split("-")
             .map(item => StrLen(item) < 2 ? "0" item : item)
             .join("-")
+        if(this.getAge(guest["birthday"]) < 18) {
+            guest["guardianInfo"] := Map(
+                "guardianName", ""
+                "guardianTel", ""
+                "guardianRelation", ""
+            )
+        }
 
         guest["gender"] := parsedResult[2]
         guest["idNum"] := parsedResult[isMainlander ? 6 : 5]
