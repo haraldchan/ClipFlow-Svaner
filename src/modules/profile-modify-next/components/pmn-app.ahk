@@ -511,7 +511,7 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
 
 
     render() {
-        App.AddGroupBox("Section y+20 w685 h420", "")
+        App.AddGroupBox("vpmn-app-gb Section y+30 w685 h420", "")
         App.AddText("xp15", moduleTitle . " ⓘ ").onClick((*) => PMN_Settings(settings, listContent))
 
         ; agent mode
@@ -562,6 +562,9 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
 
         ; offline controls
         OfflineControls(App, queryFilter)
+
+        ; ws native reader
+        WsNativeReader(App)
     }
 
     return (
