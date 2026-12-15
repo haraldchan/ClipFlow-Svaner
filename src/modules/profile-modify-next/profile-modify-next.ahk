@@ -10,6 +10,7 @@
 #Include components\sent-posts.ahk
 #Include components\settings.ahk
 #Include components\offline-controls.ahk
+#Include components\ws-native-reader.ahk
 ; macros
 #Include macros\fill-in.ahk
 #Include macros\fill-psb.ahk
@@ -18,7 +19,6 @@
 #Include ocr-reader\read-details.ahk
 #Include ocr-reader\ocr-result-parser.ahk
 #Include ocr-reader\passport-mrz.ahk
-#Include ocr-reader\ocr-reader-settings.ahk
 #Include ocr-reader\reader-service-handler.ahk
 
 
