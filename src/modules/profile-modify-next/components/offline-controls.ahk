@@ -63,8 +63,8 @@ OfflineControls(App, queryFilter) {
     }
 
     render() {
-        App.AddButton("@align[y]:select-all-btn xs410 w80 h25", "WS Reader").onClick(handleLaunchWSReader)
-        App.AddText("@align[y]:select-all-btn x+15 w70 h25 0x200", "当前数据库")
+        ; App.AddButton("@align[y]:select-all-btn xs410 w80 h25", "WS Reader").onClick(handleLaunchWSReader)
+        App.AddText("@align[y]:select-all-btn xs498 w70 h25 0x200", "当前数据库")
         App.AddDropDownList(
             "x+1 w80 Choose" . dbMap.keys().findIndex(k => k == ProfileModifyNext.usingDB.value),
             dbMap.values()
