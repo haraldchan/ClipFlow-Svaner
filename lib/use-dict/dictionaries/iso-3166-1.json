@@ -1381,7 +1381,7 @@
   {
     "alpha2":"RS",
     "alpha3":"SRB",
-    "nameCN":" 塞尔维亚[note 1]",
+    "nameCN":" 塞尔维亚",
     "nameEN":"Serbia",
     "numeric":"688"
   },
@@ -1521,7 +1521,7 @@
   {
     "alpha2":"TW",
     "alpha3":"TWN",
-    "nameCN":"中国台湾省[note 2]",
+    "nameCN":"台湾",
     "nameEN":"Taiwan, Province of China",
     "numeric":"158"
   },
@@ -1717,7 +1717,7 @@
   {
     "alpha2":"EH",
     "alpha3":"ESH",
-    "nameCN":" 西撒哈拉[note 3]",
+    "nameCN":" 西撒哈拉",
     "nameEN":"Western Sahara",
     "numeric":"732"
   },
