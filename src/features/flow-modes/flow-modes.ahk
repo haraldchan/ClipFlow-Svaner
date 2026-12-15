@@ -19,7 +19,7 @@ FlowModes(App, modules) {
 	}
 
 	render() {
-		App.AddDDL("y+10 w250 Choose" . moduleSelected, moduleNames).onChange(handleModuleChange)
+		App.AddDDL("vmodule-selector y+10 w250 Choose" . moduleSelected, moduleNames).onChange(handleModuleChange)
 		modules[moduleSelected].USE(App)
 	}
 	
