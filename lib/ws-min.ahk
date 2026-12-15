@@ -66,6 +66,7 @@ class WebSocket {
 						};
 						
 						ws.onmessage = function(event) {
+							// errorinfo = event.data
 							ahk_event('Message',event.data);
 						};
 					} catch(err) {
@@ -111,12 +112,28 @@ class WebSocket {
 	Send(Data) => this.doc.parentWindow.ws.send(Data)
 
 	onEvent(EventName, Event) {
-		callback := "on" EventName
+	    if (EventName = "Message")
+	        this.LastMessage := Event
 
-		if this.HasProp(callback) {
-			fn := this.%callback%
-			fn.Call(this, Event)
-		}
+	    callback := "on" EventName
+
+	    if this.HasProp(callback) {
+	        fn := this.%callback%
+
+	        try {
+	            fn.Call(this, Event)
+	        } catch Error as err {
+	            MsgBox(
+	                "WebSocket callback error:`n"
+	                err.Message "`n"
+	                "What: " err.What "`n"
+	                "File: " err.File "`n"
+	                "Line: " err.Line "`n"
+	                "Stack: " err.Stack "`n"
+	            )
+	            throw err
+	        }
+	    }
 	}
 
 	bufferedAmount => this.doc.parentWindow.ws.bufferedAmount
