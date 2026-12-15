@@ -6,11 +6,7 @@
  * @param {Func} handleListUpdate
  */
 ReadDetails(readGuest, origPic, db, handleListUpdate) {
-    winTitle := "OCR 证件信息"
-
-    if (readGuest["idNum"] == "No Data") {
-        return
-    }
+    winTitle := "证件信息"
 
     Win := Svaner({
         gui: {
@@ -75,7 +71,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
     }
 
     handleSave(*) {
-        if (readGuest["guardianInfo"].Capacity > 0) {
+        if (readGuest.has("guardianInfo") && readGuest["guardianInfo"].Capacity > 0) {
             for (key, val in readGuest["guardianInfo"]) {
                 if (!val) {
                     MsgBox("未成年客人必须填写监护人相关信息", winTitle, "4096 icon!")
@@ -165,7 +161,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
             base += 70
         }
 
-        if (readGuest["guardianInfo"].Capacity > 0) {
+        if (readGuest.has("guardianInfo") && ["guardianInfo"].Capacity > 0) {
             base += 110
         }
 
@@ -204,7 +200,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 ; id type/num
                 Win.AddText("@use:pd-label", "证件信息"),
                 Win.AddDDL("vid-type x+5 w150 0x3 Choose" . (idTypes.findIndex(t => t == readGuest["idType"])), idTypes).onChange(handleProfileUpdate),
-                Win.AddEdit("vid-num @use:pd-edit xs10 yp+25 w220", readGuest["idNum"]).onChange(handleProfileUpdate),
+                Win.AddEdit("vid-num @use:pd-edit @align[x]:id-type yp+30", readGuest["idNum"]).onChange(handleProfileUpdate),
                 ; birthday
                 Win.AddText("@use:pd-label", "生日"),
                 Win.AddDateTime("vbirthday x+5 w150 h25  Choose" . readGuest["birthday"].replace("-", "")).onChange(handleProfileUpdate),
@@ -215,7 +211,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 Win.AddText("@use:pd-label", "联系电话"),
                 Win.AddEdit("vtel @use:pd-edit", readGuest["tel"]).onChange(handleProfileUpdate),
                 ; guardian informations
-                readGuest["guardianInfo"].Capacity > 0 && [
+                readGuest.has("guardianInfo") && readGuest["guardianInfo"].Capacity > 0 && [
                     Win.AddText("xs10 yp+40 w205 0x10 0x200", "divider"),
                     Win.AddText("@use:pd-label yp+10", "监护人姓名"),
                     Win.AddEdit("vguardian-name @use:pd-edit", readGuest["guardianInfo"]["guardianName"]).onChange(handleProfileUpdate),
@@ -228,6 +224,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 Win.AddText("xs10 yp+40 w205 0x10 0x200", "divider"),
                 Win.AddText("@use:pd-label yp+10", "登记时间"),
                 Win.AddDateTime("vreg-time x+5 w150 h25 Disabled Choose" . readGuest["regTime"], "yyyy/MM/dd HH:mm").onChange(handleProfileUpdate),
+                ; btns
                 Win.AddButton("vclose-btn x20 h30 w115", "关 闭 (&C)").onClick((*) => handleClose(false)),
                 Win.AddButton("x+15 h30 w115 Default", "保 存").onClick(handleSave)
             ]
@@ -254,7 +251,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                    .onDoubleClick((*) => Run(origPic), Win.Opt("-AlwaysOnTop")),
                 Win.AddButton("vrt-left @align[y]:close-btn @align[x]:id-pic-gb h30 w30", "↺").SetFont("s13").onClick(handlePicRotate),
                 Win.AddButton("vrt-right @align[y]:close-btn x+5 h30 w30", "↻").SetFont("s13").onClick(handlePicRotate),
-                Win.AddButton("@align[y]:close-btn x+5 h30 w110", "重新识别").onClick(handleRedoOcr),
+                Win.AddButton("@align[y]:close-btn x+5 h30 w110 " (!origPic ? "Disabled" : ""), "重新识别").onClick(handleRedoOcr),
             ]
         )
 

@@ -179,7 +179,7 @@ GuestProfileDetails(selectedGuest, db, handleFillin, handleListUpdate) {
                 ; id type/num
                 Win.AddText("@use:pd-label", "证件信息"),
                 Win.AddDDL("vid-type x+5 w150 0x3 Disabled Choose" . (idTypes.findIndex(t => t == selectedGuest["idType"])), idTypes).onChange(handleProfileUpdate),
-                Win.AddEdit("vid-num @use:pd-edit xs10 yp+25 w210", selectedGuest["idNum"]).onChange(handleProfileUpdate),
+                Win.AddEdit("vid-num @use:pd-edit @align[x]:id-type yp+30 ", selectedGuest["idNum"]).onChange(handleProfileUpdate),
                 ; birthday
                 Win.AddText("@use:pd-label", "生日"),
                 Win.AddDateTime("vbirthday x+5 w150 h25 Disabled Choose" . selectedGuest["birthday"].replace("-", "")).onChange(handleProfileUpdate),
