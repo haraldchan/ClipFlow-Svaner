@@ -1,5 +1,5 @@
 class OcrResultParser {
-    static ocr := RapidOcr({ models: A_ScriptDir '\lib\RapidOcr\models' })
+    static ocr := ""
 
     static getRawText(imageFile) {
         SplitPath(imageFile, , , &ext)
@@ -21,6 +21,10 @@ class OcrResultParser {
     }
 
     static parse(imgFile) {
+        if (!this.ocr) {
+            this.ocr := RapidOcr({ models: A_ScriptDir '\lib\RapidOcr\models' })
+        }
+
         rawText := this.getRawText(imgFile)
 
         try {
