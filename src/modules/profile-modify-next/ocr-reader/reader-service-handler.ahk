@@ -6,18 +6,19 @@ class ReaderServiceHandler {
         "90", "文通",
         "17181", "科蓝",
         "17182", "科蓝",
+        0, ""
     )
 
-    static getGuestType(typeCode, nationalityArea := '') {
+    static getGuestType(typeCode, nationalityArea := "") {
         switch (typeCode) {
-            case '100':
-                return '内地旅客'
-            case '200':
-                return nationalityArea == 'CHN' ? '内地旅客' : '港澳台旅客'
-            case '300':
-                return '国外旅客'
+            case "100":
+                return "内地旅客"
+            case "200":
+                return nationalityArea == "CHN" ? "内地旅客" : "港澳台旅客"
+            case "300":
+                return "国外旅客"
             default:
-                return ''
+                return ""
         }
     }
 
@@ -39,19 +40,13 @@ class ReaderServiceHandler {
         )
     )
 
-    static tempPicDir := Map(
-        "8010", A_Desktop,
-        "90", "",
-        "17181", "",
-        "17182", "",
-    )
-
     __New() {
         ReaderServiceHandler.portsWithMakers.default := ""
-        this.port := signal("")
-        this.maker := ""
+        this.port := signal(0)
+        this.maker := computed(this.port, curPort => ReaderServiceHandler.portsWithMakers[curPort])
+        this.isConnected := signal("disconnected")
+
         this.ws := ""
-        this.currentMessage := signal("", { forceUpdate: true })
     }
 
     connect(port) {
@@ -64,111 +59,151 @@ class ReaderServiceHandler {
         )
     }
 
+    findService() {
+        if (this.ws) {
+            this.ws.Disconnect() 
+        }
+        this.ws := ""
+
+        this.isConnected.set("connecting")
+
+        for (port, maker in ReaderServiceHandler.portsWithMakers) {
+            if (port == 0) {
+                break
+            }
+            
+            this.port.set(port)
+            ws := this.connect(port)
+
+            if (ws.readyState == WebSocket.OPEN) {
+                this.ws := ws
+                return
+            }
+        }
+
+        ; this.port.set(0)
+        this.isConnected.set("disconnected")
+    }
+
     onMessageCallback(rawData) {
         if (rawData.includes("name")) {
-            this.showParsedProfileDetails(rawData)
+            parsedProfile := this.showParsedProfileDetails(rawData)
+            parsedProfile["regTime"] := A_Now
+
+            picPath := this.getOrigPath()
+            if (!picPath) {
+                MsgBox("扫描图片保存失败", POPUP_TITLE, "4096 T1.5 iconx")
+            }
+            else if (this.port.value == "90" && parsedProfile["idType"] == "身份证") {
+                picPath := IMAGES["no-avatar.png"]
+            }
+
+            ReadDetails(
+                parsedProfile,
+                picPath,
+                ProfileModifyNext.switchDB.Bind(ProfileModifyNext),
+                ObjBindMethod(ProfileModifyNext, "handleListUpdate")
+            )
         }
         else {
+            if (this.port.value != "8010") {
+                return
+            }
+            ; save white pic (xiongdi)
+            tempWhitePic := Format("{}\xiongdi-save-white.jpg", A_Temp)
             picBase64 := JSON.parse(rawData, , false).data
-            WSMessageParser.base64ToFile(
-                StrReplace(picBase64, WSMessageParser.b64Prefix, ""),
-                Format("{}\xiongdi-save-white.jpg", ReaderServiceHandler.tempPicDir[this.port.value])
-            )
+            WSMessageParser.base64ToFile(StrReplace(picBase64, WSMessageParser.b64Prefix, ""), tempWhitePic)
+
+            ; rotate pic to upward
+            loop 4 {
+                guestProfile := OcrResultParser.parse(tempWhitePic)
+                if (guestProfile && !(guestProfile is Error)) {
+                    break
+                }
+                else {
+                    GdiImage.Rotate(tempWhitePic, 90)
+                }
+
+                if (A_Index == 4) {
+                    MsgBox("无法正确识别此证件图片", POPUP_TITLE, "4096 icon!")
+                    tempWhitePic := ""
+                }
+            }
         }
     }
 
     showParsedProfileDetails(rawData) {
-        SetTimer(() => this.port.value == "8010" && this.ws.Send(JSON.stringify({ command: "saveWhite" })), -1)
         msg := JSON.parse(rawData, , false)
+        if (msg is Error) {
+            throw msg
+        }
 
         if (msg.code == 1) {
             MsgBox(msg.message)
+            return
         }
+        
 
         currentData := msg.data
-        ; this might be a bug of the scanner drivers, lastname/firstname are mostly swapped, so it has to be this way.
-        prevLast := currentData.lastName
-        prevFirst := currentData.firstName
-        currentData.firstName := prevLast
-        currentData.lastName := prevFirst
+        if (currentData.guestType !== "100") {
+            ; this might be a bug of the scanner drivers, lastname/firstname are mostly swapped, so it has to be this way.
+            prevLast := currentData.lastName
+            prevFirst := currentData.firstName
+            currentData.firstName := prevLast
+            currentData.lastName := prevFirst
+        }
 
         guestType := IsNumber(currentData.guestType)
             ? ReaderServiceHandler.getGuestType(currentData.guestType, currentData.HasOwnProp("nationalityArea") ? currentData.nationalityArea : "")
             : currentData.guestType
 
-        incoming := Map(
-            "identifier", "3ed542123e774d45203ff60175cb614e",
-            "tsId", utils.newGuid(),
-            "curPhoto", currentData.curPhoto,
-            "name", currentData.HasOwnProp("name") ? currentData.name : "",
-            "lastName", currentData.HasOwnProp("lastName") ? currentData.lastName : "",
-            "firstName", currentData.HasOwnProp("firstName") ? currentData.firstName : "",
-            "roomNum", "",
-            "tel", "",
-            "guestType", guestType,
-            "region", guestType == '内地旅客' ? '中国' : PMN_FillIn.dict.regionISOalpha3[currentData.nationalityArea],
-            "address", currentData.HasOwnProp("firstName") ? currentData.address : "",
-            "cardNo", currentData.cardNo,
-            "cardType", ReaderServiceHandler.groupedCardTypes[currentData.guestType][currentData.cardType],
-            "gender", currentData.sex == '1' ? '男' : '女',
-            "birthday", currentData.birthday,
-            "guardianInfo", {}
-        )
+        incoming := {
+            identifier: "3ed542123e774d45203ff60175cb614e",
+            tsId: utils.newGuid(),
+            curPhoto: currentData.curPhoto,
+            name: currentData.HasOwnProp("name") ? currentData.name : "",
+            roomNum: "",
+            tel: "",
+            guestType: guestType,
+            region: guestType == "内地旅客" ? "中国" : PMN_FillIn.dict.regionISOalpha3[currentData.nationalityArea],
+            address: currentData.HasOwnProp("address") ? currentData.address : "",
+            cardNo: currentData.cardNo,
+            cardType: ReaderServiceHandler.groupedCardTypes[guestType][currentData.cardType],
+            gender: currentData.sex == "1" ? "男" : "女",
+            birthday: currentData.birthday,
+            guardianInfo: {}
+        }
+
+        if (guestType !== "内地旅客") {
+            incoming.lastName := currentData.HasOwnProp("lastName") ? currentData.lastName : ""
+            incoming.firstName := currentData.HasOwnProp("firstName") ? currentData.firstName : ""
+        }
 
         SetTimer(() => WSMessageParser.savePics(incoming), -1)
 
-        parsedProfile := match(incoming["guestType"], Map(
+        parsedProfile := match(incoming.guestType, Map(
             "内地旅客", () => WSMessageParser.parseMainlandTraveler(incoming),
             "港澳台旅客", () => WSMessageParser.parseHkMoTwTraveler(incoming),
             "国外旅客", () => WSMessageParser.parseForeignTraveler(incoming)
         ))
 
-        picPath := this.getOrigPath()
-        if (!picPath) {
-            MsgBox("扫描图片保存失败", POPUP_TITLE, "4096 T1.5 iconx")
-        }
-
-        ReadDetails(
-            parsedProfile,
-            picPath,
-            ProfileModifyNext.switchDB.Bind(ProfileModifyNext),
-            ObjBindMethod(ProfileModifyNext, "handleListUpdate")
-        )
+        return JSON.parse(parsedProfile)
     }
 
     onOpenCallback(port) {
         this.port.set(port)
-        this.maker := ReaderServiceHandler.portsWithMakers[port]
-        ; TrayTip("已连接至 " port ":" ReaderServiceHandler.portsWithMakers[port])
+        this.isConnected.set("connected")
     }
 
     onCloseCallback() {
-        this.port.set("")
-        this.maker := ""
-        ; TrayTip("已断开连接")
-    }
-
-    findService(definPort := "") {
-        if (definPort) {
-            return this.connect(definPort)
-        }
-
-        for (port, maker in ReaderServiceHandler.portsWithMakers) {
-            ws := this.connect(port)
-            if (this.port.value) {
-                this.ws := ws
-                return ws
-            }
-        }
-
-        this.port.set(0)
+        this.ws := ""
     }
 
     getOrigPath() {
         switch (this.port.value) {
             case "8010": ; xiongdi
                 loop {
-                    if (FileExist(savedPic := ReaderServiceHandler.tempPicDir "\xiongdi-save-white.jpg")) {
+                    if (FileExist(savedPic := A_Temp "\xiongdi-save-white.jpg")) {
                         return savedPic
                     }
                     Sleep(1000)
@@ -179,13 +214,11 @@ class ReaderServiceHandler {
                 }
 
             case "90": ; wintone
-                dir := "C:\images"
-                ; find correct card name
-                
+                return "C:\images\IDCard0Orig.jpg"
+                             
             default: ; KL
-                dir := "xx" ; TODO: add correct dir
                 imgList := []
-                loop files (dir "\*") {
+                loop files, "D:\klzkt1\temp\*.*" {
                     if (!ReaderServiceHandler.imgExt.find(e => e == A_LoopFileExt)) {
                         continue
                     }
