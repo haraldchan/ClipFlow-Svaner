@@ -1,6 +1,6 @@
 {
 	"auto-update": false,
-	"version": "1.17.6",
+	"version": "1.18.0",
 	"app": {
 		"moduleSelected": 1,
 		"tabPos": 1,
@@ -12,6 +12,12 @@
 		"archive": "\\GuestProfilesDB\\GuestProfilesArchive",
 		"backup": "\\GuestProfilesBackup",
 		"cleanPeriodDays": 180
+	},
+	"ocr-reader": {
+		"ocr-verification": 0,
+		"defined-port": 0,
+		"kl-save-dir": "D:\\klzkt1\\temp\\",
+		"wt-save-dir": "C:\\images\\IDCard0Orig.jpg"
 	},
 	"profileModifyGroup": {
 		"onDayGroupFolder": "\\\\10.0.2.13\\fd\\9-ON DAY GROUP DETAILS",
