@@ -63,7 +63,13 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
 
 
     ; settings
-    settings := signal({ fillOverwrite: false }, { asMap: true })
+    settings := signal(
+        {
+            fillOverwrite: false, 
+            ocrVerification: CONFIG.read(["ocr-reader", "ocr-verification"])
+        },
+        { asMap: true }
+    )
     fillBtnText := computed([isDelegate, settings], handleFillInBtnTextUpdate)
     handleFillInBtnTextUpdate(curDelegate, curSettings) {
         curOverwrite := curSettings["fillOverwrite"]
@@ -140,31 +146,69 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
         }
         ; adding guest
         else {
-            incomingGuest["regTime"] := A_Now
-            res := db().add(JSON.stringify(incomingGuest))
-            if (res is Error) {
-                MsgBox("添加旅客失败。`n`n错误信息：`n" . res.Message, POPUP_TITLE, "4096 T1.5 icon!")
-                return
+            definedPort := CONFIG.read(["ocr-reader", "defined-port"])
+            if (
+                CONFIG.read(["ocr-reader", "ocr-verification"]) == true && 
+                !(incomingGuest["guestType"] == "内地旅客" && definedPort == "90")
+            ) {
+                rsh := ReaderServiceHandler()
+                rsh.connect("8010")
+                switch (definedPort) {
+                    case "8010":
+                        rsh.send(JSON.stringify({ command: "saveWhite" })) 
+                    default:
+                        rsh.send(JSON.stringify({ command: "scan" }))
+                }
+
+                ; ocrPic := ReaderServiceHandler.getOrigPath(definedPort)
+                ocrPic := ReaderServiceHandler.getOrigPath("90")
+                ocrReadGuest := OcrResultParser.parse(ocrPic)
+                if (ocrReadGuest is Error) {
+                    MsgBox("无法正确识别此证件图片，请目视核对信息", POPUP_TITLE, "T2 4096 icon!")
+                    SetTimer(() => ReadDetails(incomingGuest, ocrPic, db, handleListContentUpdate), -1)
+                    A_Clipboard := ""
+                    return
+                }
+
+                ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod"]
+                for (key, val in ocrReadGuest) {
+                    k := key
+                    if (ignoreKeys.find(ik => ik == k)) {
+                        continue
+                    }
+                    if (val != incomingGuest[key]) {
+                        break
+                    }
+                }
+                SetTimer(() => ReadDetails(incomingGuest, ocrPic, db, handleListContentUpdate, ocrReadGuest), -1)
             }
+            else {
+                incomingGuest["regTime"] := A_Now
+                res := db().add(JSON.stringify(incomingGuest))
+                if (res is Error) {
+                    MsgBox("添加旅客失败。`n`n错误信息：`n" . res.Message, POPUP_TITLE, "4096 T1.5 icon!")
+                    return
+                }
 
-            isBirthday := incomingGuest["birthday"] == FormatTime(A_Now, "yyyy-MM-dd")
-            MsgBox(
-                Format("已保存信息：{1}{2}", incomingGuest["name"], isBirthday ? "`n`n此客人今天生日！" : ""),
-                POPUP_TITLE,
-                isBirthday ? "T3 iconi" : "T1.5 iconi"
-            )
+                isBirthday := incomingGuest["birthday"] == FormatTime(A_Now, "yyyy-MM-dd")
+                MsgBox(
+                    Format("已保存信息：{1}{2}", incomingGuest["name"], isBirthday ? "`n`n此客人今天生日！" : ""),
+                    POPUP_TITLE,
+                    isBirthday ? "T3 iconi" : "T1.5 iconi"
+                )
+
+                currentGuest.set(JSON.parse(A_Clipboard))
+
+                ; uodate date if not today
+                if (queryFilter.value.date != FormatTime(A_Now, "yyyyMMdd")) {
+                    queryFilter.update("date", FormatTime(A_Now, "yyyyMMdd"))
+                    App["date"].Value := FormatTime(A_Now, "yyyyMMdd")
+                }
+
+                handleListContentUpdate()
+            }
         }
-
-        currentGuest.set(JSON.parse(A_Clipboard))
-
-        ; uodate date if not today
-        if (queryFilter.value.date != FormatTime(A_Now, "yyyyMMdd")) {
-            queryFilter.update("date", FormatTime(A_Now, "yyyyMMdd"))
-            App["date"].Value := FormatTime(A_Now, "yyyyMMdd")
-        }
-
-        handleListContentUpdate()
-
+        
         ; clear clipboard
         A_Clipboard := ""
     }
