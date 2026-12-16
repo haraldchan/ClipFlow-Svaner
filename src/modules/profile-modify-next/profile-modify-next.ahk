@@ -112,29 +112,27 @@ class ProfileModifyNext {
         }
 
         SplitPath(files[1], , , &ext)
-        if (!["jpg", "jpeg", "gif", "png", "tiff", "bmp", "ico"].find(e => e == ext)) {
+        if (!["jpg", "jpeg", "gif", "png", "tiff", "bmp", "ico"].find(e => e == ext.toLower())) {
             Msgbox("不支持此文件格式", POPUP_TITLE, "4096 T1 icon!")
             return
         }
 
         img := files[1]
-
-        loop 4 {
-            guestProfile := OcrResultParser.parse(img)
-            if (guestProfile && !(guestProfile is Error)) {
-                break
+        guestProfile := OcrResultParser.parse(img)
+        if (guestProfile is Error) {
+            MsgBox("无法正确识别此证件图片，请目视补全信息", POPUP_TITLE, "T2 4096 icon!")
+            switch (guestProfile.guestType) {
+                case "内地旅客":
+                    guestProfile := ProfileMainlandMap
+                case "港澳台旅客":
+                    guestProfile := ProfileHkMoTwMap
+                case "国外旅客":
+                    guestProfile := ProfileAbroadMap
+                default:
+                    return
             }
-            else {
-                GdiImage.Rotate(img, 90)
-            }
-
-            if (A_Index == 4) {
-                MsgBox("无法正确识别此证件图片", POPUP_TITLE, "4096 icon!")
-                return
-            }
-        }
-        if (!guestProfile) {
-            MsgBox("无法正确识别此证件图片，请目视补全信息", POPUP_TITLE, "4096 icon!")
+            guestProfile["regTime"] := A_Now
+            guestProfile["tsId"] := utils.newGuid()
         }
 
         ReadDetails(guestProfile, files[1], this.switchDB.Bind(this), ObjBindMethod(this, "handleListUpdate"))
