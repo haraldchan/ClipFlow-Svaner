@@ -5,7 +5,7 @@
  * @param {()=>Datebase} db
  * @param {Func} handleListUpdate
  */
-ReadDetails(readGuest, origPic, db, handleListUpdate) {
+ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
     winTitle := "证件信息"
 
     Win := Svaner({
@@ -133,6 +133,27 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
         Win.Show()
         Win.gui.GetPos(,, &winWidth)
         Win.gui.Move(,, winWidth + 40)
+
+        if (ocrReadGuest) {
+            ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod"]
+            conflictKeys := []
+
+            for (key, val in ocrReadGuest) {
+                k := key
+                if (ignoreKeys.find(ik => ik == k) || !readGuest.Has(k)) {
+                    continue
+                }
+                ; msgbox k
+                if (val != readGuest[key]) {
+                    conflictKeys.Push(key)
+                    Win[ctrl => ctrl.Name == k.toCase("kebab")][1].SetFont("cRed")
+                    Win[ctrl => ctrl.Name == k.toCase("kebab") "-label"][1].SetFont("cRed")
+                }
+            }
+            if (conflictKeys.Length) {
+                MsgBox("读取信息与 OCR 识别存在差异，请目视复核", POPUP_TITLE, "4096 icon!")
+            }
+        }
         
         SetTimer(detectWindowIsActive, 1000)
     }
@@ -174,38 +195,42 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
             {
                 font: {
                     name: "微软雅黑",
-                    options: "s12 bold"
+                    options: "s10 bold"
                 },
                 groupbox: {
                     title: "Profile 详情",
-                    options: "Section vread-detail-sb x20 w245 h" . String(defineStackboxHeight()),
+                    options: (
+                        "Section vread-detail-sb x20 w245 " .
+                        "h" . String(defineStackboxHeight()) " "
+                    ),
                 }
             },
             () => [
                 ; room no.
                 Win.AddText("@use:pd-label yp+24", "房号"),
-                Win.AddEdit("vroomNum @use:pd-edit", readGuest["roomNum"]).onChange(handleProfileUpdate),
+                Win.AddEdit("vroom-num @use:pd-edit", readGuest["roomNum"]).onChange(handleProfileUpdate),
                 ; name
-                Win.AddText("@use:pd-label", "全名"),
+                Win.AddText("@use:pd-label vname-label", "全名"),
                 Win.AddEdit("vname @use:pd-edit", readGuest["name"]).onChange(handleProfileUpdate),
                 readGuest["guestType"] != "内地旅客" && [
-                    Win.AddText("@use:pd-label", "英文姓"),
+                    Win.AddText("@use:pd-label vname-last-label", "英文姓"),
                     Win.AddEdit("vname-last @use:pd-edit", readGuest["nameLast"]).onChange(handleProfileNameUpdate),
-                    Win.AddText("@use:pd-label", "英文名"),
+                    Win.AddText("@use:pd-label vname-first-label", "英文名"),
                     Win.AddEdit("vname-first @use:pd-edit", readGuest["nameFirst"]).onChange(handleProfileNameUpdate),
                 ],
                 ; gender
-                Win.AddText("@use:pd-label", "性别"),
+                Win.AddText("@use:pd-label vgender-label", "性别"),
                 Win.AddDDL("vgender x+5 w150  Choose" . (readGuest["gender"] == "男" ? 1 : 2), ["男", "女"]).onChange(handleProfileUpdate),
                 ; id type/num
-                Win.AddText("@use:pd-label", "证件信息"),
+                Win.AddText("@use:pd-label vid-type-label", "证件类型"),
                 Win.AddDDL("vid-type x+5 w150 0x3 Choose" . (idTypes.findIndex(t => t == readGuest["idType"])), idTypes).onChange(handleProfileUpdate),
-                Win.AddEdit("vid-num @use:pd-edit @align[x]:id-type yp+30", readGuest["idNum"]).onChange(handleProfileUpdate),
+                Win.AddText("@use:pd-label vid-num-label", "证件号码"),
+                Win.AddEdit("vid-num @use:pd-edit", readGuest["idNum"]).onChange(handleProfileUpdate),
                 ; birthday
-                Win.AddText("@use:pd-label", "生日"),
+                Win.AddText("@use:pd-label vbirthday-label", "生日"),
                 Win.AddDateTime("vbirthday x+5 w150 h25  Choose" . readGuest["birthday"].replace("-", "")).onChange(handleProfileUpdate),
                 ; addr
-                Win.AddText("@use:pd-label", "地址/地区"),
+                Win.AddText("@use:pd-label vaddr-label", "地址/地区"),
                 Win.AddEdit("vaddr @use:pd-edit", readGuest["addr"]).onChange(handleProfileUpdate),
                 ; tel
                 Win.AddText("@use:pd-label", "联系电话"),
@@ -229,20 +254,67 @@ ReadDetails(readGuest, origPic, db, handleListUpdate) {
                 Win.AddButton("x+15 h30 w115 Default", "保 存").onClick(handleSave)
             ]
         )
+        if (ocrReadGuest) {
+            StackBox(
+                Win, 
+                {
+                    font: {
+                        name: "微软雅黑",
+                        options: "s10 bold"
+                    },
+                    groupbox: {
+                        title: "OCR 详情",
+                        options: 
+                            "Section vocr-read-detail-sb " .
+                            "@relative[x+10]:read-detail-sb " .
+                            "@align[y]:read-detail-sb " .
+                            "w245 h" . String(defineStackboxHeight()) " "
+                    }
+                },
+                () => [
+                    ; room no.
+                    Win.AddText("@use:pd-label yp+24", "房号"),
+                    Win.AddEdit("@use:pd-edit ReadOnly", ocrReadGuest["roomNum"]),
+                    ; name
+                    Win.AddText("@use:pd-label", "全名"),
+                    Win.AddEdit("@use:pd-edit ReadOnly", ocrReadGuest["name"]),
+                    ocrReadGuest["guestType"] != "内地旅客" && [
+                        Win.AddText("@use:pd-label", "英文姓"),
+                        Win.AddEdit("@use:pd-edit ReadOnly", ocrReadGuest["nameLast"]),
+                        Win.AddText("@use:pd-label", "英文名"),
+                        Win.AddEdit("@use:pd-edit ReadOnly", ocrReadGuest["nameFirst"]),
+                    ],
+                    ; gender
+                    Win.AddText("@use:pd-label", "性别"),
+                    Win.AddDDL("Disabled x+5 w150  Choose" . (ocrReadGuest["gender"] == "男" ? 1 : 2), ["男", "女"]),
+                    ; id type/num
+                    Win.AddText("@use:pd-label", "证件信息"),
+                    Win.AddDDL("Disabled x+5 w150 0x3 Choose" . (idTypes.findIndex(t => t == ocrReadGuest["idType"])), idTypes),
+                    Win.AddText("@use:pd-label ", "证件号码"),
+                    Win.AddEdit("ReadOnly @use:pd-edit", ocrReadGuest["idNum"]),
+                    ; birthday
+                    Win.AddText("@use:pd-label", "生日"),
+                    Win.AddDateTime("Disabled x+5 w150 h25  Choose" . ocrReadGuest["birthday"].replace("-", "")),
+                    ; addr
+                    Win.AddText("@use:pd-label", "地址/地区"),
+                    Win.AddEdit("ReadOnly @use:pd-edit", ocrReadGuest["addr"]),
+                ]
+            )
+        }
         StackBox(
             Win, 
             {
                 font: {
                     name: "微软雅黑",
-                    options: "s12 bold"
+                    options: "s10 bold"
                 },
                 groupbox: {
                     title: "证件图片",
                     options: (
-                        "vid-pic-gb Section" . 
-                        " @align[y]:read-detail-sb" . 
-                        " @relative[x+10]:read-detail-sb" .
-                        " h" . String(defineStackboxHeight())
+                        "vid-pic-gb Section "
+                        "@align[y]:read-detail-sb " 
+                        "@relative[x+10]:" (ocrReadGuest ? "ocr-read-detail-sb" : "read-detail-sb") " "
+                        "h" . String(defineStackboxHeight()) " "
                     )
                 }
             },
