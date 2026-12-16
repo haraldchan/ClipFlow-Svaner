@@ -25,22 +25,42 @@ class OcrResultParser {
             this.ocr := RapidOcr({ models: A_ScriptDir '\lib\RapidOcr\models' })
         }
 
+        loop 4 {
+            parsed := this.tryParse(imgFile)
+            if (parsed) {
+                return parsed
+            }
+            else {
+                GdiImage.Rotate(imgFile, 90)
+            }
+
+            if (A_Index == 4 && parsed is Error) {
+                return parsed
+            }
+        }
+    }
+
+    static tryParse(imgFile) {
         rawText := this.getRawText(imgFile)
 
         try {
             if (rawText.includes("公民身份号码")) {
+                guestType := "内地旅客"
                 return this.constructIdcLikeID(rawText)
             }
 
             if (rawText.includes("港澳") || rawText.includes("台湾")) {
+                guestType := "港澳台旅客"
                 return this.constructHkMoTwID(rawText)
             }
 
             if (rawText.toLower().includes("ssport")) {
+                guestType := "国外旅客"
                 return this.constructPassport(rawText)
-            }       
+            }
         }
         catch Error as err {
+            err.guestType := guestType
             return err
         }
     }
@@ -49,7 +69,7 @@ class OcrResultParser {
         fmtBirthday := birthday.replace("-")
         age := A_Year - fmtBirthday.toFormat("yyyy")
 
-        hasHadBirthday := A_MM > fmtBirthday.toFormat("MM") || 
+        hasHadBirthday := A_MM > fmtBirthday.toFormat("MM") ||
         (
             A_MM == fmtBirthday.toFormat("MM") &&
             A_MDay >= fmtBirthday.toFormat("dd")
@@ -94,7 +114,7 @@ class OcrResultParser {
             .split("-")
             .map(item => StrLen(item) < 2 ? "0" item : item)
             .join("-")
-        if(this.getAge(guest["birthday"]) < 18) {
+        if (this.getAge(guest["birthday"]) < 18) {
             guest["guardianInfo"] := Map(
                 "guardianName", ""
                 "guardianTel", ""
@@ -209,9 +229,9 @@ class OcrResultParser {
         guest["birthday"] := mrzRes["DateOfBirth"]
         guest["gender"] := mrzRes["Sex"] == "M" ? "男" : "女"
         guest["idNum"] := mrzRes["DocumentNumber"]
-        guest["nameLast"] := mrzRes["GivenNames"]
-        guest["nameFirst"] := mrzRes["Surname"]
-        guest["name"] := isChinese ? lines[8] : mrzRes["GivenNames"] ", " mrzRes["Surname"]
+        guest["nameFirst"] := mrzRes["GivenNames"]
+        guest["nameLast"] := mrzRes["Surname"]
+        guest["name"] := isChinese ? lines[8] : mrzRes["Surname"] ", " mrzRes["GivenNames"]
         guest["region"] := isChinese ? "中国" : ""
         guest["country"] := isChinese ? "" : guest["addr"]
 
