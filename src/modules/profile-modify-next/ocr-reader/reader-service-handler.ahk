@@ -40,6 +40,36 @@ class ReaderServiceHandler {
         )
     )
 
+    static getOrigPath(port) {
+        switch (port) {
+            case "8010": ; xiongdi
+                loop {
+                    if (FileExist(savedPic := A_Temp "\xiongdi-save-white.jpg")) {
+                        return savedPic
+                    }
+                    Sleep(1000)
+
+                    if (A_Index > 5) {
+                        return false
+                    }
+                }
+
+            case "90": ; wintone
+                return CONFIG.read(["ocr-reader", "wt-save-dir"])
+
+            default: ; KL
+                imgList := []
+                loop files, CONFIG.read(["ocr-reader", "kl-save-dir"]) "\*.*" {
+                    if (!ReaderServiceHandler.imgExt.find(e => e == A_LoopFileExt)) {
+                        continue
+                    }
+                    imgList.Push({ timeModified: A_LoopFileTimeModified, fullPath: A_LoopFileFullPath })
+                }
+
+                return imgList.sort((a, b) => b.timeModified - a.timeModified)[1].fullPath
+        }
+    }
+
     __New() {
         ReaderServiceHandler.portsWithMakers.default := ""
         this.port := signal(0)
@@ -47,6 +77,7 @@ class ReaderServiceHandler {
         this.isConnected := signal("disconnected")
 
         this.ws := ""
+        this.isFindingService := false
     }
 
     connect(port) {
@@ -59,29 +90,42 @@ class ReaderServiceHandler {
         )
     }
 
-    findService() {
+    findService(definedPort := "") {
+        this.isFindingService := true
+
         if (this.ws) {
-            this.ws.Disconnect() 
+            this.ws.Disconnect()
         }
         this.ws := ""
 
+
         this.isConnected.set("connecting")
 
-        for (port, maker in ReaderServiceHandler.portsWithMakers) {
-            if (port == 0) {
-                break
-            }
-            
-            this.port.set(port)
-            ws := this.connect(port)
+        if (definedPort) {
+            this.ws := ws
+            this.isFindingService := false
+            CONFIG.write(["ocr-reader", "defined-port"], this.port.value)
+            return
+        }
+        else {
+            for (port, maker in ReaderServiceHandler.portsWithMakers) {
+                if (port == 0) {
+                    break
+                }
 
-            if (ws.readyState == WebSocket.OPEN) {
-                this.ws := ws
-                return
+                this.port.set(port)
+                ws := this.connect(port)
+
+                if (ws.readyState == WebSocket.OPEN) {
+                    this.ws := ws
+                    this.isFindingService := false
+                    CONFIG.write(["ocr-reader", "defined-port"], this.port.value)
+                    return
+                }
             }
         }
 
-        ; this.port.set(0)
+        this.isFindingService := false
         this.isConnected.set("disconnected")
     }
 
@@ -90,7 +134,7 @@ class ReaderServiceHandler {
             parsedProfile := this.showParsedProfileDetails(rawData)
             parsedProfile["regTime"] := A_Now
 
-            picPath := this.getOrigPath()
+            picPath := ReaderServiceHandler.getOrigPath(this.port.value)
             if (!picPath) {
                 MsgBox("扫描图片保存失败", POPUP_TITLE, "4096 T1.5 iconx")
             }
@@ -98,11 +142,19 @@ class ReaderServiceHandler {
                 picPath := IMAGES["no-avatar.png"]
             }
 
+            if (CONFIG.read(["ocr-reader", "ocr-verification"]) == true && parsedProfile["guestType"] != "内地旅客") {
+                ocrProfile := OcrResultParser.parse(picPath)
+                if (ocrProfile is Error) {
+                    MsgBox("无法正确识别此证件图片，请目视核对信息", POPUP_TITLE, "T2 4096 icon!")
+                }
+            }
+
             ReadDetails(
                 parsedProfile,
                 picPath,
                 ProfileModifyNext.switchDB.Bind(ProfileModifyNext),
-                ObjBindMethod(ProfileModifyNext, "handleListUpdate")
+                ObjBindMethod(ProfileModifyNext, "handleListUpdate"),
+                (IsSet(ocrProfile) && !(ocrProfile is Error)) && ocrProfile
             )
         }
         else {
@@ -110,25 +162,16 @@ class ReaderServiceHandler {
                 return
             }
             ; save white pic (xiongdi)
-            tempWhitePic := Format("{}\xiongdi-save-white.jpg", A_Temp)
+            tempWhitePic := A_Temp "\xiongdi-save-white.jpg", A_Temp
             picBase64 := JSON.parse(rawData, , false).data
             WSMessageParser.base64ToFile(StrReplace(picBase64, WSMessageParser.b64Prefix, ""), tempWhitePic)
 
             ; rotate pic to upward
-            loop 4 {
-                guestProfile := OcrResultParser.parse(tempWhitePic)
-                if (guestProfile && !(guestProfile is Error)) {
-                    break
-                }
-                else {
-                    GdiImage.Rotate(tempWhitePic, 90)
-                }
-
-                if (A_Index == 4) {
-                    MsgBox("无法正确识别此证件图片", POPUP_TITLE, "4096 icon!")
-                    tempWhitePic := ""
-                }
+            guestProfile := OcrResultParser.parse(tempWhitePic)
+            if (guestProfile is Error) {
+                tempWhitePic := ""
             }
+
         }
     }
 
@@ -142,7 +185,7 @@ class ReaderServiceHandler {
             MsgBox(msg.message)
             return
         }
-        
+
 
         currentData := msg.data
         if (currentData.guestType !== "100") {
@@ -197,35 +240,8 @@ class ReaderServiceHandler {
 
     onCloseCallback() {
         this.ws := ""
-    }
-
-    getOrigPath() {
-        switch (this.port.value) {
-            case "8010": ; xiongdi
-                loop {
-                    if (FileExist(savedPic := A_Temp "\xiongdi-save-white.jpg")) {
-                        return savedPic
-                    }
-                    Sleep(1000)
-
-                    if (A_Index > 5) {
-                        return false
-                    }
-                }
-
-            case "90": ; wintone
-                return "C:\images\IDCard0Orig.jpg"
-                             
-            default: ; KL
-                imgList := []
-                loop files, "D:\klzkt1\temp\*.*" {
-                    if (!ReaderServiceHandler.imgExt.find(e => e == A_LoopFileExt)) {
-                        continue
-                    }
-                    imgList.Push({ timeModified: A_LoopFileTimeModified, fullPath: A_LoopFileFullPath })
-                }
-
-                return imgList.sort((a, b) => b.timeModified - a.timeModified)[1].fullPath
+        if (!this.isFindingService) {
+            this.isConnected.set("disconnected")
         }
     }
 }
