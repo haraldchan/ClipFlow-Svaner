@@ -38,7 +38,7 @@ class WSMessageParser {
 
         saveFolder := Format(
             "{1}\{2} {3}{4}",
-            DirExist(this.uncPicFolder) ? this.uncPicFolder : this.localPicFolder,
+            ProfileModifyNext.usingDB.value == "uncDB" ? this.uncPicFolder : this.localPicFolder,
             FormatTime(A_Now, "yyyy-MM-dd"),
             incoming.roomNum ? incoming.roomNum : " ",
             incoming.name ? incoming.name : ""
