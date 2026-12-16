@@ -32,6 +32,22 @@ ProfileMainland := Struct({
     tel:        String,
     tsId:       String
 })
+ProfileMainlandMap := Map(
+    "addr",       "",
+    "birthday",   A_Now.toFormat("yyyy-MM-dd"),
+    "fileName",   "",
+    "gender",     "男",
+    "guestType",  "内地旅客",
+    "idNum",      "",
+    "idType",     "",
+    "identifier", "",
+    "isMod",      0,
+    "name",       "",
+    "regTime",    A_Now,
+    "roomNum",    "",
+    "tel",        "",
+    "tsId",       ""
+)
 
 /**
  * @typedef {Object} ProfileHkMoTw
@@ -71,6 +87,24 @@ ProfileHkMoTw := Struct({
     tel:        String,
     tsId:       String
 })
+ProfileHkMoTwMap := Map(
+    "birthday",   A_Now.toFormat("yyyy-MM-dd"),
+    "fileName",   "",
+    "gender",     "男",
+    "guestType",  ["港澳台旅客"],
+    "idNum",      "",
+    "idType",     "",
+    "identifier", "",
+    "isMod",      0,
+    "name",       "",
+    "nameFirst",  "",
+    "nameLast",   "",
+    "regTime",    "",
+    "region",     "香港",
+    "roomNum",    "",
+    "tel",        "",
+    "tsId",       ""
+)
 
 /**
  * @typedef {Object} ProfileAbroad
@@ -112,3 +146,22 @@ ProfileAbroad := Struct({
     tel:        String,
     tsId:       String
 })
+ProfileAbroadMap := Map(
+    "addr",       "",
+    "birthday",   A_Now.toFormat("yyyy-MM-dd"),
+    "country",    "美国",
+    "fileName",   "",
+    "gender",     "男",
+    "guestType",  ["国外旅客"],
+    "idNum",      "",
+    "idType",     "",
+    "identifier", "",
+    "isMod",      0,
+    "name",       "",
+    "nameFirst",  "",
+    "nameLast",   "",
+    "regTime",    "",
+    "roomNum",    "",
+    "tel",        "",
+    "tsId",       ""
+)
