@@ -39,6 +39,25 @@ PMN_Settings(settingSignal, profiles) {
         Win["export-dest"].Value := selected
     }
 
+    handleOcrSaveUpdate(ctrl, _) => CONFIG.write(["ocr-reader", ctrl.Name], ctrl.Value)
+
+    handleOcrSaveDirSelect(ctrl, _) {
+        maker := ctrl.Name.split("-")[1]
+
+        Win.Opt("+OwnDialogs")
+        selected := FileSelect("D",, "请选择 OCR 缓存图片路路径")
+        if (!selected) {
+            return
+        }
+
+        Win[maker "-save-dir"].Value := selected
+        CONFIG.write(["ocr-reader", maker "-save-dir"], selected)
+    }
+
+    handleSaveDefinedPort(ctrl, _) {
+        CONFIG.write(["ocr-reader", "defined-port"], ctrl.Text.split(":")[2])
+    }
+
     handleExportProfiles(*) {
         Win["export-btn"].Enabled := false
 
@@ -101,6 +120,51 @@ PMN_Settings(settingSignal, profiles) {
             () => [
                 Win.AddCheckbox("vow xs10 yp+25 w260 h20", "默认覆盖填入（直接在原 Profile 修改）")
                    .onClick((ctrl, _) => settingSignal.update("fillOverwrite", ctrl.value))
+            ]
+        )
+        StackBox(Win, 
+            {
+                name: "ocr-verification-stackbox",
+                font: { options: "bold" },
+                groupbox: {
+                    title: "OCR 复核选项",
+                    options: "Section x10 w280 h170"
+                }
+            },
+            () => [
+                Win.AddCheckbox("vocr-verify xs10 yp+25 w100 h20 " (CONFIG.read(["ocr-reader", "ocr-verification"]) == true ? "Checked" : ""), "证件强制核对")
+                   .onClick((ctrl, _) => (
+                        settingSignal.update("ocrVerification", ctrl.value),
+                        CONFIG.write(["ocr-reader", "ocr-verification"], ctrl.Value)
+                    )),
+                Win.AddDDL(
+                    "vdefined-port x+10 w150 " . 
+                    "Choose" (
+                        CONFIG.read(["ocr-reader", "defined-port"]) 
+                            ? ReaderServiceHandler.portsWithMakers.keys().filter(k => k != 0).findIndex(k => k == CONFIG.read(["ocr-reader", "defined-port"]))
+                            : ""
+                        ), 
+                    ReaderServiceHandler.portsWithMakers.entries().filter(e => e[1] != 0).map(e => e[2] ":" e[1])
+                ).onChange(handleSaveDefinedPort),
+                ; ocr paths
+                Win.AddText("xs10 yp+30 w260 0x10 0x200", "divider"),
+                Win.AddText("xs10 yp+10 w80 h20", "OCR 图片路径").SetFont("bold"),
+                ; KL
+                Win.AddText("xs10 yp+25 w30 h20 0x200", "科蓝"),
+                Win.AddEdit("vkl-save-dir x+5 w200 h20", CONFIG.read(["ocr-reader", "kl-save-dir"]))
+                   .onChange(handleOcrSaveUpdate),
+                Win.AddButton("vkl-save-dir-btn x+5 h20 w20","🗃️")
+                   .onClick(handleOcrSaveDirSelect),
+                ; Wintone
+                Win.AddText("xs10 yp+25 w30 h20 0x200", "文通"),
+                Win.AddEdit("vwt-save-dir x+5 w200 h20", CONFIG.read(["ocr-reader", "wt-save-dir"]))
+                   .onChange(handleOcrSaveUpdate),
+                Win.AddButton("vwt-save-dir-btn x+5 h20 w20","🗃️")
+                   .onClick(handleOcrSaveDirSelect),
+                ; Xiongdi
+                Win.AddText("xs10 yp+25 w30 h20 0x200", "雄帝"),
+                Win.AddEdit("x+5 w225 h20 ReadOnly", A_Temp "\xiongdi-save-white.jpg"),
+
             ]
         )
         StackBox(Win, 
