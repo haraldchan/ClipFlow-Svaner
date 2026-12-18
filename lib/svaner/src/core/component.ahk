@@ -44,7 +44,8 @@ class Component {
     _saveControls(ctrlsArray, controls) {
         for control in controls {
             if (
-                control.HasOwnProp("attributes")
+                IsObject(control)
+                && control.HasOwnProp("attributes")
                 && control.attributes.HasOwnProp("ignoreComponentBehavior") 
             ) {
                 continue
