@@ -38,12 +38,18 @@ class Component {
         ctrls := []
         this._saveControls(ctrls, controls)
         this.ctrls.Push(ctrls*)
-
         return this
     }
 
     _saveControls(ctrlsArray, controls) {
         for control in controls {
+            if (
+                control.HasOwnProp("attributes")
+                && control.attributes.HasOwnProp("ignoreComponentBehavior") 
+            ) {
+                continue
+            }
+
             ; native control
             if (control is Gui.Control) {
                 control.groupName := "$$" . this.name

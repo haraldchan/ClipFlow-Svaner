@@ -84,6 +84,13 @@ class StackBox extends Component{
 
     _saveCtrls(savedCtrls, renderedCtrls) {
         for control in renderedCtrls {
+            if (
+                control.HasOwnProp("attributes")
+                && control.attributes.HasOwnProp("ignoreComponentBehavior") 
+            ) {
+                continue
+            }
+
             ; native control
             if (control is Gui.Control) {
                 savedCtrls.Push(control)
