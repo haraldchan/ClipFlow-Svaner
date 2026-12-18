@@ -151,17 +151,13 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
                 CONFIG.read(["ocr-reader", "ocr-verification"]) == true && 
                 !(incomingGuest["guestType"] == "内地旅客" && definedPort == "90")
             ) {
-                rsh := ReaderServiceHandler()
-                rsh.connect("8010")
-                switch (definedPort) {
-                    case "8010":
-                        rsh.send(JSON.stringify({ command: "saveWhite" })) 
-                    default:
-                        rsh.send(JSON.stringify({ command: "scan" }))
+                if (definedPort == "8010") {
+                    rsh := ReaderServiceHandler()
+                    rsh.connect("8010")
+                    rsh.send(JSON.stringify({ command: "saveWhite" })) 
                 }
 
-                ; ocrPic := ReaderServiceHandler.getOrigPath(definedPort)
-                ocrPic := ReaderServiceHandler.getOrigPath("90")
+                ocrPic := ReaderServiceHandler.getOrigPath(definedPort)
                 ocrReadGuest := OcrResultParser.parse(ocrPic)
                 if (ocrReadGuest is Error) {
                     MsgBox("无法正确识别此证件图片，请目视核对信息", POPUP_TITLE, "T2 4096 icon!")
