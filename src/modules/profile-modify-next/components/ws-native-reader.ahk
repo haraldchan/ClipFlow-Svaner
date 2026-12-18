@@ -38,6 +38,16 @@ WsNativeReader(App) {
         return "<" rsh.maker.value ":" rsh.port.value ">"
     }
 
+    handleEnableWsReader(ctrl, _) {
+        if (ctrl.Value == false) {
+            if (rsh.ws) {
+                rsh.ws.disconnect()
+            }
+
+            connStatus.set("已断开连接")
+        }
+    }
+
     handleReconnect(ctrl, _) {
         App["read-btn"].Enabled := false
         App["scan-btn"].Enabled := false
@@ -70,19 +80,37 @@ WsNativeReader(App) {
         App["scan-btn"].Enabled := true
     }
 
-    handleEnableWsReader(ctrl, _) {
-        if (ctrl.Value == false) {
-            if (rsh.ws) {
-                rsh.ws.disconnect()
-            }
-
-            connStatus.set("已断开连接")
-        }
+    stopDetectClipChange(*) => OnClipboardChange(detectClipChange, 0)
+    handleSnapOcr(ctrl, _) {
+        Hotkey("Esc", stopDetectClipChange, "On")
+        App.Hide()
+        
+        OnClipboardChange(detectClipChange)
+        Run("ms-screenclip://")
     }
+    detectClipChange(dataType) {
+        if (dataType != 2) {
+            return
+        }
+
+        tempSnap := A_Temp "\clipflow-from-ocr.png"
+        GdiImage.SaveFromClipboard(tempSnap)
+
+        loop {
+            if (FileExist(tempSnap)) {
+                break
+            }
+        }
+        
+        SetTimer(() => ProfileModifyNext.showOcrResult(,,[tempSnap]), -1)
+        Hotkey("Escape", stopDetectClipChange, "Off")
+        OnClipboardChange(detectClipChange, 0)
+    }
+
 
     defineXpos() {
         App["pmn-app-gb"].GetPos(&x,,&w)
-        return "x" x + w - 280
+        return "x" x + w - 315
     }
 
     comp.render := this => this.Add(
@@ -90,7 +118,7 @@ WsNativeReader(App) {
             App,
             {
                 groupbox: {
-                    options: "vws-native-reader-gb Section " defineXpos() " @align[y]:module-selector w280 h50"
+                    options: "vws-native-reader-gb Section " defineXpos() " @align[y]:module-selector w315 h50"
                 },
                 checkbox: {
                     title: "WS Reader",
@@ -107,7 +135,8 @@ WsNativeReader(App) {
                    .SetFontStyles(connStatusFontStyles)
                    .onClick(handleReconnect),
                 App.AddButton("vread-btn x+5 yp+1 w25 h25", "读").onClick(handleSendCommand),
-                App.AddButton("vscan-btn x+5 w25 h25", "扫").onClick(handleSendCommand)
+                App.AddButton("vscan-btn x+5 w25 h25", "扫").onClick(handleSendCommand),
+                App.AddButton("vocr-btn x+5 w30 h25", "OCR").onClick(handleSnapOcr)
             ]
         )
     )
