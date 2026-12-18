@@ -10,13 +10,13 @@
 #Include components\sent-posts.ahk
 #Include components\settings.ahk
 #Include components\offline-controls.ahk
+#Include components\read-details.ahk
 #Include components\ws-native-reader.ahk
 ; macros
 #Include macros\fill-in.ahk
 #Include macros\fill-psb.ahk
 #Include macros\waterfall.ahk
 ; ocr reader
-#Include ocr-reader\read-details.ahk
 #Include ocr-reader\ocr-result-parser.ahk
 #Include ocr-reader\passport-mrz.ahk
 #Include ocr-reader\reader-service-handler.ahk
@@ -133,6 +133,10 @@ class ProfileModifyNext {
             }
             guestProfile["regTime"] := A_Now
             guestProfile["tsId"] := utils.newGuid()
+        }
+        else if (!guestProfile) {
+            MsgBox("非证件图片。", POPUP_TITLE, "T2 4096 icon!")
+            return
         }
 
         ReadDetails(guestProfile, files[1], this.switchDB.Bind(this), ObjBindMethod(this, "handleListUpdate"))
