@@ -1,4 +1,3 @@
-
 class GdiImage {
     static token := 0
     static hModule := 0
@@ -7,15 +6,6 @@ class GdiImage {
     ; ==========================================
     ; Lifecycle
     ; ==========================================
-
-    __New() {
-        this.Startup()
-    }
-
-    __Delete() {
-        ; GDI+ is shared. Do not shut it down per instance.
-    }
-
     static Init() {
         this.Startup()
     }
@@ -127,7 +117,7 @@ class GdiImage {
         )
         this.CheckStatus(status, "GdipGetImageHeight")
 
-        return {width: width, height: height}
+        return { width: width, height: height }
     }
 
     static GuidBuffer(guid) {
@@ -148,12 +138,12 @@ class GdiImage {
 
     static GetEncoder(ext) {
         static encoders := Map(
-            "png",  "557CF406-1A04-11D3-9A73-0000F81EF32E",
-            "jpg",  "557CF401-1A04-11D3-9A73-0000F81EF32E",
+            "png", "557CF406-1A04-11D3-9A73-0000F81EF32E",
+            "jpg", "557CF401-1A04-11D3-9A73-0000F81EF32E",
             "jpeg", "557CF401-1A04-11D3-9A73-0000F81EF32E",
-            "bmp",  "557CF400-1A04-11D3-9A73-0000F81EF32E",
-            "gif",  "557CF402-1A04-11D3-9A73-0000F81EF32E",
-            "tif",  "557CF405-1A04-11D3-9A73-0000F81EF32E",
+            "bmp", "557CF400-1A04-11D3-9A73-0000F81EF32E",
+            "gif", "557CF402-1A04-11D3-9A73-0000F81EF32E",
+            "tif", "557CF405-1A04-11D3-9A73-0000F81EF32E",
             "tiff", "557CF405-1A04-11D3-9A73-0000F81EF32E"
         )
 
@@ -203,6 +193,145 @@ class GdiImage {
             throw Error("MoveFileExW failed: " A_LastError)
         }
     }
+
+
+    static SaveFromClipboard(outputPath) {
+        this.Startup()
+
+        static CF_DIB := 8
+        static CF_DIBV5 := 17
+        static CF_PNG := DllCall("user32\RegisterClipboardFormat", "Str", "PNG", "UInt")
+        static BI_BITFIELDS := 3
+        static encoders := Map(
+            "bmp", "{557CF400-1A04-11D3-9A73-0000F81EF32E}",
+            "jpg", "{557CF401-1A04-11D3-9A73-0000F81EF32E}",
+            "jpeg", "{557CF401-1A04-11D3-9A73-0000F81EF32E}",
+            "gif", "{557CF402-1A04-11D3-9A73-0000F81EF32E}",
+            "tif", "{557CF405-1A04-11D3-9A73-0000F81EF32E}",
+            "tiff", "{557CF405-1A04-11D3-9A73-0000F81EF32E}",
+            "png", "{557CF406-1A04-11D3-9A73-0000F81EF32E}"
+        )
+
+        SplitPath(outputPath, , , &ext)
+        ext := StrLower(ext)
+        if !encoders.Has(ext)
+            throw Error("Unsupported output format: ." ext)
+
+        clsid := Buffer(16)
+        if DllCall("ole32\CLSIDFromString", "WStr", encoders[ext], "Ptr", clsid, "Int") != 0
+            throw Error("Failed to create encoder CLSID")
+
+        if !DllCall("user32\OpenClipboard", "Ptr", A_ScriptHwnd)
+            throw Error("Cannot open clipboard")
+
+        pBitmap := 0
+        dib := ""
+
+        try {
+            ; 1. Try raw "PNG" format first (preserves transparency, avoids DIB conversion)
+            if DllCall("user32\IsClipboardFormatAvailable", "UInt", CF_PNG) {
+                hData := DllCall("user32\GetClipboardData", "UInt", CF_PNG, "Ptr")
+                if hData {
+                    size := DllCall("kernel32\GlobalSize", "Ptr", hData, "UPtr")
+                    ptr := DllCall("kernel32\GlobalLock", "Ptr", hData, "Ptr")
+                    if ptr {
+                        try {
+                            hMem := DllCall("kernel32\GlobalAlloc", "UInt", 0x0002, "UPtr", size, "Ptr") ; GMEM_MOVEABLE
+                            pMem := DllCall("kernel32\GlobalLock", "Ptr", hMem, "Ptr")
+                            DllCall("ntdll\RtlMoveMemory", "Ptr", pMem, "Ptr", ptr, "UPtr", size)
+                            DllCall("kernel32\GlobalUnlock", "Ptr", hMem)
+
+                            pStream := 0
+                            if DllCall("ole32\CreateStreamOnHGlobal", "Ptr", hMem, "Int", 1, "Ptr*", &pStream, "Int") = 0 {
+                                DllCall("gdiplus\GdipCreateBitmapFromStream", "Ptr", pStream, "Ptr*", &pBitmap, "UInt")
+                                ObjRelease(pStream)
+                            }
+                        }
+                        finally {
+                            DllCall("kernel32\GlobalUnlock", "Ptr", hData)
+                        }
+                    }
+                }
+            }
+
+            ; 2. Fallback to CF_DIBV5 or CF_DIB
+            if !pBitmap {
+                fmt := DllCall("user32\IsClipboardFormatAvailable", "UInt", CF_DIBV5) ? CF_DIBV5
+                    : DllCall("user32\IsClipboardFormatAvailable", "UInt", CF_DIB) ? CF_DIB : 0
+
+                if !fmt
+                    throw Error("Clipboard does not contain a supported image format")
+
+                hData := DllCall("user32\GetClipboardData", "UInt", fmt, "Ptr")
+                if !hData
+                    throw Error("GetClipboardData failed")
+
+                size := DllCall("kernel32\GlobalSize", "Ptr", hData, "UPtr")
+                ptr := DllCall("kernel32\GlobalLock", "Ptr", hData, "Ptr")
+                if !ptr
+                    throw Error("GlobalLock failed")
+
+                try {
+                    dib := Buffer(size)
+                    DllCall("ntdll\RtlMoveMemory", "Ptr", dib.Ptr, "Ptr", ptr, "UPtr", size)
+                }
+                finally {
+                    DllCall("kernel32\GlobalUnlock", "Ptr", hData)
+                }
+            }
+        }
+        finally {
+            DllCall("user32\CloseClipboard")
+        }
+
+        ; Convert DIB buffer if PNG stream wasn't used
+        if (!pBitmap && dib is Buffer) {
+            if (dib.Size < 40)
+                throw Error("DIB buffer is too small")
+
+            headerSize := NumGet(dib, 0, "UInt")
+            bpp := NumGet(dib, 14, "UShort")
+            compression := NumGet(dib, 16, "UInt")
+            clrUsed := NumGet(dib, 32, "UInt")
+
+            bitsOffset := headerSize
+            if (compression = BI_BITFIELDS && headerSize = 40)
+                bitsOffset += 12
+            else if (bpp <= 8)
+                bitsOffset += ((clrUsed > 0) ? clrUsed : (1 << bpp)) * 4
+            else if (clrUsed > 0)
+                bitsOffset += clrUsed * 4
+
+            result := DllCall("gdiplus\GdipCreateBitmapFromGdiDib",
+                "Ptr", dib.Ptr,
+                "Ptr", dib.Ptr + bitsOffset,
+                "Ptr*", &pBitmap,
+                "UInt")
+
+            if (result || !pBitmap)
+                throw Error("GDI+ bitmap creation failed: " result)
+        }
+
+        if !pBitmap
+            throw Error("Failed to create bitmap from clipboard")
+
+        try {
+            saveResult := DllCall("gdiplus\GdipSaveImageToFile",
+                "Ptr", pBitmap,
+                "WStr", outputPath,
+                "Ptr", clsid,
+                "Ptr", 0,
+                "UInt")
+
+            if saveResult
+                throw Error("GDI+ save failed: " saveResult)
+        }
+        finally {
+            DllCall("gdiplus\GdipDisposeImage", "Ptr", pBitmap)
+            this.Shutdown()
+        }
+    }
+
 
     static DeleteTemp(path) {
         if FileExist(path)
@@ -390,6 +519,7 @@ class GdiImage {
         outputPath := "",
         grayscale := true,
         contrast := 1.25,
+        sharpen := 0,
         threshold := 0,
         autoOrient := true
     ) {
@@ -403,6 +533,9 @@ class GdiImage {
 
         if threshold < 0 || threshold > 1
             throw Error("Threshold must be between 0 and 1.")
+
+        if (sharpen < 0 || sharpen > 2)
+            throw Error("Sharpen must be between 0 and 2.")
 
         src := 0
         dst := 0
@@ -555,19 +688,16 @@ class GdiImage {
                 "gdiplus\GdipDrawImageRectRectI",
                 "Ptr", graphics,
                 "Ptr", src,
-
                 ; Destination rectangle.
                 "Int", 0,
                 "Int", 0,
                 "Int", width,
                 "Int", height,
-
                 ; Source rectangle.
                 "Int", 0,
                 "Int", 0,
                 "Int", width,
                 "Int", height,
-
                 "Int", 2, ; UnitPixel
                 "Ptr", attrs,
                 "Ptr", 0,
@@ -575,6 +705,9 @@ class GdiImage {
                 "UInt"
             )
             this.CheckStatus(status, "GdipDrawImageRectRectI")
+
+            if (sharpen > 0)
+                this.Sharpen(dst, sharpen)
 
             ; Release graphics and attributes.
             DllCall("gdiplus\GdipDeleteGraphics", "Ptr", graphics)
@@ -617,6 +750,124 @@ class GdiImage {
                 DllCall("gdiplus\GdipDisposeImage", "Ptr", dst)
 
             this.DeleteTemp(tempPath)
+            this.Shutdown()
         }
+    }
+
+
+    static Sharpen(pBitmap, strength := 1.0) {
+        if (strength <= 0)
+            return
+
+        ; Get bitmap dimensions.
+        dims := this.GetDimensions(pBitmap)
+        width := dims.width
+        height := dims.height
+
+        ; Lock bitmap pixels.
+        rect := Buffer(16, 0)
+        NumPut("Int", width, rect, 8)
+        NumPut("Int", height, rect, 12)
+
+        bitmapData := Buffer(A_PtrSize = 8 ? 32 : 24, 0)
+
+        status := DllCall(
+            "gdiplus\GdipBitmapLockBits",
+            "Ptr", pBitmap,
+            "Ptr", rect.Ptr,
+            "UInt", 3,          ; Read | Write
+            "Int", 0x26200A,     ; PixelFormat32bppARGB
+            "Ptr", bitmapData.Ptr,
+            "UInt"
+        )
+        this.CheckStatus(status, "GdipBitmapLockBits")
+
+        try {
+            stride := NumGet(bitmapData, 8, "Int")
+            scan0 := NumGet(bitmapData, A_PtrSize = 8 ? 16 : 12, "Ptr")
+
+            if (Abs(stride) < width * 4)
+                throw Error("Invalid bitmap stride.")
+
+            ; Copy source pixels before modifying anything.
+            src := Buffer(width * height * 4, 0)
+
+            Loop height {
+                y := A_Index - 1
+
+                DllCall(
+                    "ntdll\RtlMoveMemory",
+                    "Ptr", src.Ptr + y * width * 4,
+                    "Ptr", scan0 + y * stride,
+                    "UPtr", width * 4
+                )
+            }
+
+            ; Sharpen kernel:
+            ;  0 -1  0
+            ; -1  5 -1
+            ;  0 -1  0
+            ;
+            ; Blend original and sharpened pixels.
+            Loop height - 2 {
+                y := A_Index
+
+                Loop width - 2 {
+                    x := A_Index
+
+                    center := (y * width + x) * 4
+
+                    neighbors := [
+                        center - 4,
+                        center + 4,
+                        center - width * 4,
+                        center + width * 4
+                    ]
+
+                    Loop 3 {
+                        channel := A_Index - 1
+
+                        original := NumGet(src, center + channel, "UChar")
+
+                        sharpened := original * 5
+
+                        for offset in neighbors
+                            sharpened -= NumGet(
+                                src,
+                                offset + channel,
+                                "UChar"
+                            )
+
+                        value := original + (sharpened - original) * strength
+
+                        value := Max(0, Min(255, Round(value)))
+
+                        NumPut(
+                            "UChar",
+                            value,
+                            scan0 + y * stride + x * 4 + channel
+                        )
+                    }
+                }
+            }
+        }
+        finally {
+            DllCall(
+                "gdiplus\GdipBitmapUnlockBits",
+                "Ptr", pBitmap,
+                "Ptr", bitmapData.Ptr,
+                "UInt"
+            )
+        }
+    }
+
+
+    static Dispose(pBitmap) {
+        if !pBitmap
+            return
+
+        DllCall("gdiplus\GdipDisposeImage",
+            "Ptr", pBitmap,
+            "UInt")
     }
 }
