@@ -147,14 +147,23 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
         ; adding guest
         else {
             definedPort := CONFIG.read(["ocr-reader", "defined-port"])
+            incomingGuest["regTime"] := A_Now
+
             if (
                 CONFIG.read(["ocr-reader", "ocr-verification"]) == true && 
                 !(incomingGuest["guestType"] == "内地旅客" && definedPort == "90")
             ) {
                 if (definedPort == "8010") {
                     rsh := ReaderServiceHandler()
-                    rsh.connect("8010")
-                    rsh.send(JSON.stringify({ command: "saveWhite" })) 
+                    rsh.findService("8010")
+
+                    if (rsh.ws) {
+                        rsh.ws.send(JSON.stringify({ command: "saveWhite" })) 
+                    }
+                    else {
+                        MsgBox("无法连接到雄帝后台服务。", POPUP_TITLE, "4096 T2 iconx")
+                        return
+                    }
                 }
 
                 ocrPic := ReaderServiceHandler.getOrigPath(definedPort)
@@ -166,7 +175,7 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
                     return
                 }
 
-                ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod"]
+                ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod", "roomNum"]
                 for (key, val in ocrReadGuest) {
                     k := key
                     if (ignoreKeys.find(ik => ik == k)) {
@@ -179,7 +188,6 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
                 SetTimer(() => ReadDetails(incomingGuest, ocrPic, db, handleListContentUpdate, ocrReadGuest), -1)
             }
             else {
-                incomingGuest["regTime"] := A_Now
                 res := db().add(JSON.stringify(incomingGuest))
                 if (res is Error) {
                     MsgBox("添加旅客失败。`n`n错误信息：`n" . res.Message, POPUP_TITLE, "4096 T1.5 icon!")
