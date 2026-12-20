@@ -124,6 +124,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
 
     origPicWidth := origPicHeight := 0
     origPicOrientation := "up"
+    conflictKeys := []
     onMount() {
         Win["id-pic"].GetPos(,, &width, &height)
         origPicWidth := width
@@ -135,9 +136,8 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
         Win.gui.Move(,, winWidth + 40)
 
         if (ocrReadGuest) {
-            ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod"]
-            conflictKeys := []
-
+            ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod", "roomNum"]
+            
             for (key, val in ocrReadGuest) {
                 k := key
                 if (ignoreKeys.find(ik => ik == k) || !readGuest.Has(k)) {
@@ -150,6 +150,13 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                     Win[ctrl => ctrl.Name == k.toCase("kebab") "-label"][1].SetFont("cRed")
                 }
             }
+
+            Win["conflict-state"].Text := conflictKeys.Length 
+                ? "[✘] 存在信息差异，请复核"
+                : "[✔] 信息一致，可上传"
+
+            Win["conflict-state"].SetFont(conflictKeys.Length ? "cRed" : "cGreen")
+
             if (conflictKeys.Length) {
                 MsgBox("读取信息与 OCR 识别存在差异，请目视复核", POPUP_TITLE, "4096 icon!")
             }
@@ -298,6 +305,8 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                     ; addr
                     Win.AddText("@use:pd-label", "地址/地区"),
                     Win.AddEdit("ReadOnly @use:pd-edit", ocrReadGuest["addr"]),
+                    ; conflict state
+                    Win.AddText("vconflict-state @align[y]:close-btn @align[xw]:ocr-read-detail-sb h30 0x200 Center", "").SetFont("s13 bold")
                 ]
             )
         }
