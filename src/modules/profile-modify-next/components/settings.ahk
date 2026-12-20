@@ -21,10 +21,17 @@ PMN_Settings(settingSignal, profiles) {
     })
 
     handleWinClose(*) {
-        if (!Win["export-btn"].Enabled) {
+        if (!Win["export-btn"].Enabled && Win["progress"].Value > 1) {
             Msgbox("旅客信息导出中, 请勿关闭此窗口", POPUP_TITLE, "4096 T1 iconi")
             return true
         }
+
+        if (Win["ocr-verify"].Text == "服务搜寻中...") {
+            MsgBox("证件通服务核对中，请勿关闭此窗口", POPUP_TITLE, "4096 T1 iconi")
+            return true
+        }
+
+        profiles.effects.RemoveAt(profiles.effects.findIndex(e => e.effectFn.Name == "handleExportEnable"))
 
         Win.Destroy()
     }
@@ -54,8 +61,41 @@ PMN_Settings(settingSignal, profiles) {
         CONFIG.write(["ocr-reader", maker "-save-dir"], selected)
     }
 
+    handleEnableOcrVerification(ctrl, _) {
+        if (ctrl.Value == false) {
+            Win["defined-port"].Value := ""
+            CONFIG.write(["ocr-reader", "defined-port"], "")
+            return
+        }
+
+        Win["defined-port"].Value := ""
+        Win["ocr-verify"].Text := "服务搜寻中..."
+        
+        rsh := ReaderServiceHandler()
+        rsh.findService()
+        if (rsh.ws) {
+            rsh.ws.Disconnect()
+        }
+        rsh := ""
+
+        Win["defined-port"].Choose(
+            ReaderServiceHandler.portsWithMakers.keys().filter(k => k != 0).findIndex(k => k == CONFIG.read(["ocr-reader", "defined-port"]))
+        )
+
+        Win["ocr-verify"].Text := "证件强制核对"
+        CONFIG.write(["ocr-reader", "ocr-verification"], true)
+        settingSignal.update("ocrVerification", ctrl.value)
+    }
+
     handleSaveDefinedPort(ctrl, _) {
+        prevDefinedPort := CONFIG.read(["ocr-reader", "defined-port"])
+
         CONFIG.write(["ocr-reader", "defined-port"], ctrl.Text.split(":")[2])
+
+        if (ctrl.Text.split(":")[2] != prevDefinedPort) {
+            Win["ocr-verify"].Value := false
+            CONFIG.write(["ocr-reader", "ocr-verification"], false)
+        }
     }
 
     handleExportProfiles(*) {
@@ -65,11 +105,19 @@ PMN_Settings(settingSignal, profiles) {
         PsbSheetExporter.export(profiles.value, exportDest, Win["progress"])
         
         Win["export-btn"].Enabled := true
-        Win["progress"].Value := 1
+        Win["progress"].Value := 0
     }
 
     onMount() {
         Win["ow"].Value := settingSignal.value["fillOverwrite"]
+        
+        effect(profiles, handleExportEnable)
+        handleExportEnable(curProfiles) {
+            hasNoProfiles := !curProfiles.Length || (curProfiles.Length == 1 && curProfiles[1]["roomNum"] == "No Data")
+            Win["export-gb"].Text := Format("旅客信息导出 (已读入: {})", hasNoProfiles ? 0 : curProfiles.Length)
+            Win["export-btn"].Enabled := !hasNoProfiles
+        }
+        handleExportEnable(profiles.value)
     }
 
     render() {
@@ -133,10 +181,7 @@ PMN_Settings(settingSignal, profiles) {
             },
             () => [
                 Win.AddCheckbox("vocr-verify xs10 yp+25 w100 h20 " (CONFIG.read(["ocr-reader", "ocr-verification"]) == true ? "Checked" : ""), "证件强制核对")
-                   .onClick((ctrl, _) => (
-                        settingSignal.update("ocrVerification", ctrl.value),
-                        CONFIG.write(["ocr-reader", "ocr-verification"], ctrl.Value)
-                    )),
+                   .onClick(handleEnableOcrVerification),
                 Win.AddDDL(
                     "vdefined-port x+10 w150 " . 
                     "Choose" (
@@ -173,14 +218,14 @@ PMN_Settings(settingSignal, profiles) {
                 font: { options: "bold" },
                 groupbox: {
                     title: Format("旅客信息导出 (已读入: {})", profiles.value.Length),
-                    options: "Section x10 w280 h75"
+                    options: "vexport-gb Section x10 w280 h75"
                 }
             },
             () => [
                 Win.AddEdit("vexport-dest xs10 yp+25 w100 h20 ReadOnly", A_Desktop),
                 Win.AddButton("x+10 w70 h20", "导出至...").onClick(handleExportDirSelect),
                 Win.AddButton("vexport-btn x+10 w70 h20", "开始导出").onClick(handleExportProfiles),
-                Win.gui.AddProgress("vprogress xs10 yp+30 w260 h10 c4592D8 BackgroundD6DEE8 " . Format("range1-{}", profiles.value.Length || 1))
+                Win.AddProgress("vprogress xs10 yp+30 w260 h10 c4592D8 BackgroundD6DEE8 " . Format("range1-{}", profiles.value.Length || 1))
             ]
         )
     }
