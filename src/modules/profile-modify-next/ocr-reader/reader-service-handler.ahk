@@ -97,31 +97,22 @@ class ReaderServiceHandler {
             this.ws.Disconnect()
         }
         this.ws := ""
-
-
         this.isConnected.set("connecting")
 
-        if (definedPort) {
-            this.ws := ws
-            this.isFindingService := false
-            CONFIG.write(["ocr-reader", "defined-port"], this.port.value)
-            return
-        }
-        else {
-            for (port, maker in ReaderServiceHandler.portsWithMakers) {
-                if (port == 0) {
-                    break
-                }
+        iter := definedPort ? Map(definedPort, ReaderServiceHandler.portsWithMakers[definedPort]) : ReaderServiceHandler.portsWithMakers
+        for (port, maker in iter) {
+            if (port == 0) {
+                break
+            }
 
-                this.port.set(port)
-                ws := this.connect(port)
+            this.port.set(port)
+            ws := this.connect(port)
 
-                if (ws.readyState == WebSocket.OPEN) {
-                    this.ws := ws
-                    this.isFindingService := false
-                    CONFIG.write(["ocr-reader", "defined-port"], this.port.value)
-                    return
-                }
+            if (ws.readyState == WebSocket.OPEN) {
+                this.ws := ws
+                this.isFindingService := false
+                CONFIG.write(["ocr-reader", "defined-port"], this.port.value)
+                return
             }
         }
 
