@@ -27,7 +27,7 @@ class OcrResultParser {
 
         loop 4 {
             parsed := this.tryParse(imgFile)
-            if (parsed) {
+            if (parsed && parsed is Map) {
                 return parsed
             }
             else {
