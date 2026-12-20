@@ -110,7 +110,7 @@ WsNativeReader(App) {
 
     defineXpos() {
         App["pmn-app-gb"].GetPos(&x,,&w)
-        return "x" x + w - 315
+        return "x" x + w - 320
     }
 
     comp.render := this => this.Add(
@@ -118,7 +118,7 @@ WsNativeReader(App) {
             App,
             {
                 groupbox: {
-                    options: "vws-native-reader-gb Section " defineXpos() " @align[y]:module-selector w315 h50"
+                    options: "vws-native-reader-gb Section " defineXpos() " @align[y]:module-selector w320 h50"
                 },
                 checkbox: {
                     title: "WS Reader",
@@ -136,7 +136,7 @@ WsNativeReader(App) {
                    .onClick(handleReconnect),
                 App.AddButton("vread-btn x+5 yp+1 w25 h25", "读").onClick(handleSendCommand),
                 App.AddButton("vscan-btn x+5 w25 h25", "扫").onClick(handleSendCommand),
-                App.AddButton("vocr-btn x+5 w30 h25 #ignore-component-behavior", "OCR").onClick(handleSnapOcr)
+                App.AddButton("vocr-btn x+5 w35 h25 #ignore-component-behavior", "OCR").onClick(handleSnapOcr)
             ]
         )
     )
