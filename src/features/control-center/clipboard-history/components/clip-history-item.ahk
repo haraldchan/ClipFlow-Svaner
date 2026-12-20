@@ -82,7 +82,7 @@ ClipHistoryItem(App, clipHistory, index) {
             btn.Visible := !isPic,
             btn.setIcon(curIcon),
             A_Clipboard := ClipboardAll(clipHistory.value[index].content)
-		), -1000)
+		), -300)
     }
 
     onMount() {
@@ -95,23 +95,23 @@ ClipHistoryItem(App, clipHistory, index) {
             "Section w290 h70 " . (index == 1 ? "vchi-first-gb @align[x]:clb-his-title y+10" : "@use:chi-gb"),
             "{1}", clipHistory, 
             { index: index, keys: ["type"] }
-        ).SetFont("bold"),
+        ).SetFont("bold")
 
         ; non-display btn, just to prevent focusing on the edit
-        App.AddButton("x+1 w0 h0", ""), 
+        App.AddButton("x+1 w0 h0", "")
 
         ; copy/open file btn
         App.AddEdit("xs10 yp+20 w230 h40 ReadOnly", "{1}", clipHistory, { index: index, keys: ["text"] }),
         App.AddButton(("vchi-function-btn" . index) . " x+1 @use:ch-btn @button:icon-only", "")
            .OnClick(handleHistoryContentCopy)
-           .OnDoubleClick(handleOpenFromPath),
+           .OnDoubleClick(handleOpenFromPath)
         
         ; image 
         App.AddPic(("vchi-pic" . index) . " xp+0 yp+0 @pic:real-size Hidden @use:ch-btn", "")
-           .OnEvent("Click", handleHistoryContentCopy),
+           .onClick(handleHistoryContentCopy)
         
         ; bottom
-        App.AddText("xs10 y+1 w230 h1 border Hidden", "bla"),
+        App.AddText("xs10 y+1 w230 h1 border Hidden", "bla")
 
         onMount()
     }
