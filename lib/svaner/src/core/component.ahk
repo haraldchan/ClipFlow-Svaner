@@ -43,14 +43,6 @@ class Component {
 
     _saveControls(ctrlsArray, controls) {
         for control in controls {
-            if (
-                IsObject(control)
-                && control.HasOwnProp("attributes")
-                && control.attributes.HasOwnProp("ignoreComponentBehavior") 
-            ) {
-                continue
-            }
-
             ; native control
             if (control is Gui.Control) {
                 control.groupName := "$$" . this.name
@@ -114,6 +106,13 @@ class Component {
         this.isVisible := isShow is Func ? isShow(this.isVisible) : isShow
 
         for ctrl in this.ctrls {
+            if (
+                ctrl.HasOwnProp("attributes")
+                && ctrl.attributes.HasOwnProp("ignoreComponentBehavior")
+            ) {
+                continue
+            }
+
             ctrl.visible := this.isVisible
         }
 
@@ -192,6 +191,13 @@ class Component {
         this.isDisabled := disabled is Func ? disabled(this.isDisabled) : disabled
 
         for ctrl in this.ctrls {
+            if (
+                ctrl.HasOwnProp("attributes")
+                && ctrl.attributes.HasOwnProp("ignoreComponentBehavior")
+            ) {
+                continue
+            }
+
             ctrl.Enabled := !this.isDisabled
         }
 
@@ -207,6 +213,27 @@ class Component {
             component.disable(state)
             if (component.childComponents.Length > 0) {
                 this._handleChildComponentDisable(state, component.childComponents)
+            }
+        }
+    }
+
+    move(x := 0, y := 0) {
+        for (ctrl in this.ctrls) {
+            ctrl.GetPos(&origX, &origY, &origW, &origH)
+            ctrl.Move(origX + x, origY + y, origW, origH)
+            ctrl.Redraw()
+        }
+    }
+
+    _moveChildComponent(x, y, childComponents) {
+        if (!childComponents.Length) {
+            return
+        }
+
+        for component in childComponents {
+            component.move(x, y)
+            if (component.childComponents.Length > 0) {
+                this._moveChildComponent(x, y, component.childComponents)
             }
         }
     }
