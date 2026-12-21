@@ -1,5 +1,15 @@
 class OcrResultParser {
     static ocr := ""
+    static idTypes := [
+        "身份证",
+        "国内护照",
+        "港澳通行证",
+        "港澳居民来往内地通行证",
+        "台湾居民来往大陆通行证",
+        "港澳台居民居住证",
+        "普通护照",
+        "外国人永久居留证",
+    ]
 
     static getRawText(imageFile) {
         SplitPath(imageFile, , , &ext)
@@ -26,8 +36,10 @@ class OcrResultParser {
         }
 
         loop 4 {
-            parsed := this.tryParse(imgFile)
+            rawText := this.getRawText(imgFile)
+            parsed := this.tryParse(rawText)
             if (parsed && parsed is Map) {
+                parsed.rawText := rawText
                 return parsed
             }
             else {
@@ -35,14 +47,13 @@ class OcrResultParser {
             }
 
             if (A_Index == 4 && parsed is Error) {
+                parsed.rawText := ""
                 return parsed
             }
         }
     }
 
-    static tryParse(imgFile) {
-        rawText := this.getRawText(imgFile)
-
+    static tryParse(rawText) {
         try {
             if (rawText.includes("公民身份号码")) {
                 guestType := "内地旅客"
@@ -57,6 +68,11 @@ class OcrResultParser {
             if (rawText.toLower().includes("ssport")) {
                 guestType := "国外旅客"
                 return this.constructPassport(rawText)
+            }
+
+            if (rawText.includes("国家移民管理局")) {
+                guestType := "国外旅客"
+                return this.constructChineseGreencard(rawText)
             }
         }
         catch Error as err {
@@ -78,6 +94,23 @@ class OcrResultParser {
         return hasHadBirthday ? age - 1 : age
     }
 
+    static correctAlpha(field) {
+        corrections := Map(
+            "0", "O",
+            "1", "I",
+            "5", "S",
+            "8", "B"
+        )
+
+        for (num, letter in corrections) {
+            if (field.includes(num)) {
+                field := field.replace(num, letter)
+            }
+        }
+
+        return field
+    }
+
     static constructIdcLikeID(rawText) {
         windows := ["姓名", "性别", "出生", "民族", "住址", "公民身份号码"]
         jointText := rawText.replaceThese([" ", "`n", "`t"])
@@ -86,8 +119,8 @@ class OcrResultParser {
 
         guest := Map(
             "addr", "",
-            "birthday", "",
-            "gender", "",
+            "birthday", A_Now,
+            "gender", "男",
             "guestType", isMainlander ? "内地旅客" : "港澳台旅客",
             "idNum", "",
             "idType", isMainlander ? "身份证" : "港澳台居民居住证",
@@ -143,8 +176,8 @@ class OcrResultParser {
     static constructHkMoTwID(rawText) {
         guest := Map(
             "addr", "",
-            "birthday", "",
-            "gender", "",
+            "birthday", A_Now,
+            "gender", "男",
             "guestType", "港澳台旅客",
             "idNum", "",
             "idType", rawText.includes("港澳") ? "港澳居民来往内地通行证" : "台湾居民来往大陆通行证",
@@ -165,30 +198,24 @@ class OcrResultParser {
         isValid := DateDiff(A_Now, lines[7].split("-")[2].replace("."), "Days") <= 0
         if (!isValid) {
             MsgBox("证件已过期", POPUP_TITLE, "4096 icon!")
-            return
         }
 
         guest["name"] := lines[2]
-        if (rawText.includes("港澳")) {
-            res := PMN_FillIn.dict.getFullnamePinyinCantonese(guest["name"])
-            guest["nameLast"] := res[1]
-            guest["nameFirst"] := res[2]
-        }
-        else {
-            res := PMN_FillIn.dict.getFullnamePinyin(guest["name"], true)
-            guest["nameLast"] := res[1]
-            guest["nameFirst"] := res[2]
-        }
+        fullnameRoman := this.correctAlpha(lines[3].replaceThese([",", "."], ",")).split(",")
+        guest["nameLast"] := fullnameRoman[1].trim()
+        guest["nameFirst"] := fullnameRoman[2].trim()
+
 
         dobAndGender := lines[5].split("`t").map(item => item.trim())
-        guest["birthday"] := dobAndGender[1].replace(".", "-")
-        guest["gender"] := dobAndGender[2]
+        guest["birthday"] := dobAndGender.at(-2).replace(".", "-")
+        guest["gender"] := dobAndGender.at(-1)
 
         guest["idNum"] := lines[11].replace("`t")
         guest["region"] := guest["addr"] := match(guest["idNum"], Map(
             id => id.startsWith("H"), "香港",
             id => id.startsWith("M"), "澳门",
         ), "台湾")
+        guest["addr"] := guest["region"]
 
         return guest
     }
@@ -199,8 +226,8 @@ class OcrResultParser {
 
         guest := Map(
             "addr", "",
-            "birthday", "",
-            "gender", "",
+            "birthday", A_Now,
+            "gender", "男",
             "guestType", isChinese ? "内地旅客" : "国外旅客",
             "idNum", "",
             "idType", isChinese ? "国内护照" : "普通护照",
@@ -222,18 +249,62 @@ class OcrResultParser {
         mrzRes := PassportMRZ.parse(mrzLines)
         if !(DateDiff(A_Now, mrzRes["ExpiryDate"].replace("-"), "Days") <= 0) {
             MsgBox("证件已过期", POPUP_TITLE, "4096 icon!")
-            return
         }
 
-        guest["addr"] := PMN_FillIn.dict.iso3661List.find(item => item["alpha3"] == mrzRes["Nationality"])["nameCN"]
+        guest["addr"] := isChinese 
+            ? lines[lines.findIndex(l => (l.includes("issue") || l.includes("签发"))) + 1].split("/")[1]
+            : PMN_FillIn.dict.iso3661List.find(item => item["alpha3"] == mrzRes["Nationality"])["nameCN"]
         guest["birthday"] := mrzRes["DateOfBirth"]
         guest["gender"] := mrzRes["Sex"] == "M" ? "男" : "女"
         guest["idNum"] := mrzRes["DocumentNumber"]
-        guest["nameFirst"] := mrzRes["GivenNames"]
-        guest["nameLast"] := mrzRes["Surname"]
-        guest["name"] := isChinese ? lines[8] : mrzRes["Surname"] ", " mrzRes["GivenNames"]
+        guest["nameFirst"] := this.correctAlpha(mrzRes["GivenNames"])
+        guest["nameLast"] := this.correctAlpha(mrzRes["Surname"])
+        guest["name"] := isChinese 
+            ? lines[lines.findIndex(l => (l.includes("Name") || l.includes("姓名"))) + 1].split("/")[1]
+            : guest["nameLast"] ", " guest["nameFirst"]
         guest["region"] := isChinese ? "中国" : ""
         guest["country"] := isChinese ? "" : guest["addr"]
+
+        return guest
+    }
+
+    static constructChineseGreencard(rawText) {
+        lines := rawText.split("`n")
+        guest := Map(
+            "addr", "",
+            "birthday", A_Now,
+            "gender", "男",
+            "guestType", "国外旅客",
+            "idNum", "",
+            "idType", "外国人永久居留证",
+            "name", "",
+            "nameLast", "",
+            "nameFirst", "",
+            "regTime", A_Now,
+            "region", "",
+            "country", "",
+            "roomNum", "",
+            "tsId", utils.newGuid(),
+            "tel", "",
+            "guardianInfo", Map()
+        )
+
+        fullname := this.correctAlpha(lines[1].replaceThese([",", ".", " "], " ")).split(" ")
+        guest["nameLast"] := fullname[1]
+        guest["nameFirst"] := fullname[2]
+        guest["name"] := fullname.join(", ")
+
+        guest["gender"] := lines[4].substr(1, 1)
+        guest["birthday"] := lines[4].substr(-10).replace(".", "-")
+
+        guest["country"] := lines[6].split("/")[1]
+        guest["addr"] := guest["country"]
+
+        if !(DateDiff(A_Now, lines[8].substr(-10).replace("."), "Days") <= 0) {
+            MsgBox("证件已过期", POPUP_TITLE, "4096 icon!")
+        }
+
+        guest["idNum"] := lines.at(-1)
 
         return guest
     }
