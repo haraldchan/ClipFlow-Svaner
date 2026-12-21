@@ -117,6 +117,7 @@ class ReaderServiceHandler {
         }
 
         this.isFindingService := false
+        CONFIG.write(["ocr-reader", "defined-port"], "")
         this.isConnected.set("disconnected")
     }
 
