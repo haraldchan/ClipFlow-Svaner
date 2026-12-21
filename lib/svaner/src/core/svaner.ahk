@@ -52,6 +52,7 @@ class Svaner {
             guiTitle := SvanerConfigs.gui.HasOwnProp("title") ? SvanerConfigs.gui.title : A_ScriptName
         }
 
+        /** @type {Gui} */
         this.gui := Gui(IsSet(guiOptions) ? guiOptions : "", IsSet(guiTitle) ? guiTitle : A_ScriptName)
 
         this.events := []
