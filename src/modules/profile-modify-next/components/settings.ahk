@@ -27,7 +27,7 @@ PMN_Settings(settingSignal, profiles) {
         }
 
         if (Win["ocr-verify"].Text == "服务搜寻中...") {
-            MsgBox("证件通服务核对中，请勿关闭此窗口", POPUP_TITLE, "4096 T1 iconi")
+            MsgBox("证件通服务搜寻中，请勿关闭此窗口", POPUP_TITLE, "4096 T1 iconi")
             return true
         }
 
@@ -68,6 +68,7 @@ PMN_Settings(settingSignal, profiles) {
             return
         }
 
+        ctrl.Enabled := false
         Win["defined-port"].Value := ""
         Win["ocr-verify"].Text := "服务搜寻中..."
         
@@ -82,9 +83,14 @@ PMN_Settings(settingSignal, profiles) {
             ReaderServiceHandler.portsWithMakers.keys().filter(k => k != 0).findIndex(k => k == CONFIG.read(["ocr-reader", "defined-port"]))
         )
 
+        ctrl.Enabled := true
         Win["ocr-verify"].Text := "证件强制核对"
-        CONFIG.write(["ocr-reader", "ocr-verification"], true)
-        settingSignal.update("ocrVerification", ctrl.value)
+        
+        portFound := CONFIG.read(["ocr-reader", "defined-port"]) != ""
+
+        ctrl.Value := portFound
+        CONFIG.write(["ocr-reader", "ocr-verification"], portFound)
+        settingSignal.update("ocrVerification", portFound)
     }
 
     handleSaveDefinedPort(ctrl, _) {
