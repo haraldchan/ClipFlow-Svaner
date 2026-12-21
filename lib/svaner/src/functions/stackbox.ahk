@@ -1,4 +1,4 @@
-class StackBox extends Component{
+class StackBox extends Component {
     /**
      * Creates a StackBox component for containing child controls.
      * @param {Svaner} svanerInstance The Svaner instance to which the StackBox belongs
@@ -54,7 +54,7 @@ class StackBox extends Component{
         }
 
         this.fontName := options.HasOwnProp("font") && options.font.HasOwnProp("name") ? options.font.name : ""
-        this.fontOptions := options.HasOwnProp("font") && options.font.HasOwnProp("options") ? options.font.options : ""        
+        this.fontOptions := options.HasOwnProp("font") && options.font.HasOwnProp("options") ? options.font.options : ""
 
         this.renderCallback := (*) => renderCallback()
         this.ctrls := []
@@ -63,13 +63,12 @@ class StackBox extends Component{
         ; GroupBox option
         this.gbOptions := this.svaner.__parseOptions(options.groupbox.options)
         this.gbTitle := options.groupbox.HasOwnProp("title") && !options.HasOwnProp("checkbox") ? options.groupbox.title : ""
-        this.gbEvents := options.groupbox.HasOwnProp("events") ? options.groupbox.events : ""
 
         ; CheckBox option
         this.checkbox := options.HasOwnProp("checkbox") ? options.checkbox : ""
         if (this.checkbox) {
             this.cbOptions := { parsed: " xs10 yp ", callbacks: [], attributes: {} }
-    
+
             if (this.checkbox.HasOwnProp("options")) {
                 this.cbOptions := this.svaner.__parseOptions(this.checkbox.options)
             }
@@ -84,14 +83,6 @@ class StackBox extends Component{
 
     _saveCtrls(savedCtrls, renderedCtrls) {
         for control in renderedCtrls {
-            if (
-                IsObject(control)
-                && control.HasOwnProp("attributes")
-                && control.attributes.HasOwnProp("ignoreComponentBehavior") 
-            ) {
-                continue
-            }
-
             ; native control
             if (control is Gui.Control) {
                 savedCtrls.Push(control)
@@ -129,13 +120,7 @@ class StackBox extends Component{
         }
     }
 
-    _addEvents(gb, cb) {
-        if (this.gbEvents) {
-            for eventName, callback in this.gbEvents.OwnProps() {
-                gb.OnEvent(eventName, callback)
-            }
-        }
-
+    _addEvents(cb) {
         if (this.checkbox && this.cbEvents) {
             for eventName, callback in this.cbEvents.OwnProps() {
                 cb.OnEvent(eventName, callback)
@@ -148,11 +133,32 @@ class StackBox extends Component{
             if (A_Index < 3) {
                 continue
             }
+
+            if (
+                control.HasOwnProp("attributes")
+                && control.attributes.HasOwnProp("ignoreComponentBehavior")
+            ) {
+                continue
+            }
+
             control.Enabled := isEnabled
         }
 
         if (this.HasOwnProp("cbCtrl")) {
             this.cbCtrl.Value := isEnabled
+        }
+    }
+
+    _setChildComponentEnable(state, childComponents) {
+        if (!childComponents.Length) {
+            return
+        }
+
+        for component in childComponents {
+            component.setEnable(state)
+            if (component.childComponents.Length > 0) {
+                this._handleChildComponentVisible(state, component.childComponents)
+            }
         }
     }
 
@@ -174,7 +180,9 @@ class StackBox extends Component{
         }
 
         ; add events
-        this._addEvents(this.gbCtrl, this.HasOwnProp("cbCtrl") ? this.cbCtrl : 0)
+        if (this.HasOwnProp("cbCtrl")) {
+            this._addEvents(this.cbCtrl)
+        }
 
         ; mount controls
         this._saveCtrls(this.ctrls, this.renderCallback())
