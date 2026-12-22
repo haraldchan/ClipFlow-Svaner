@@ -1,6 +1,7 @@
 class useDict {
     __New() {
-        this.DICT_PATH := InStr(A_ScriptName, "use-dict-test") ? "./dictionaries" : A_ScriptDir . "\lib\use-dict\dictionaries"
+        ; this.DICT_PATH := InStr(A_ScriptName, "use-dict-test") ? "./dictionaries" : A_ScriptDir . "\lib\use-dict\dictionaries"
+        this.DICT_PATH := A_LineFile "\..\dictionaries"
 
         this.pinyin := JSON.parse(FileRead(this.DICT_PATH . "\pinyin.json", "UTF-8"))
 
