@@ -150,8 +150,9 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
             incomingGuest["regTime"] := A_Now
 
             if (
-                CONFIG.read(["ocr-reader", "ocr-verification"]) == true && 
-                !(incomingGuest["guestType"] == "内地旅客" && definedPort == "90")
+                CONFIG.read(["ocr-reader", "ocr-verification"]) == true 
+                && !(incomingGuest["guestType"] == "内地旅客" && definedPort == "90")
+                && (incomingGuest.HasOwnProp("idFromSrc") && ["idFromSrc"] == "scan")
             ) {
                 if (definedPort == "8010") {
                     rsh := ReaderServiceHandler()
