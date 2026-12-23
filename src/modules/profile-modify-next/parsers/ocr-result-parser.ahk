@@ -11,28 +11,31 @@ class OcrResultParser {
         "外国人永久居留证",
     ]
 
+    static ext := ""
     static getRawText(imageFile) {
         SplitPath(imageFile, , , &ext)
+        this.ext := ext
+
         temp := GdiImage.Process(imageFile, A_Desktop "\temp." ext)
         loop {
-            if (FileExist(temp.path)) {
+            if (FileExist(temp)) {
                 break
             }
         }
 
-        file := FileOpen(temp.path, "r")
+        file := FileOpen(temp, "r")
         data := Buffer(file.Length)
         file.RawRead(data)
         file.Close()
-        FileDelete(temp.path)
 
         result := this.ocr.ocr_from_binary(data, data.Size)
+        ; msgbox result
         return result
     }
 
     static parse(imgFile) {
         if (!this.ocr) {
-            this.ocr := RapidOcr({ models: A_ScriptDir '\lib\RapidOcr\models' })
+            this.ocr := RapidOcr({ models: A_ScriptDir "\lib\RapidOcr\models" })
         }
 
         loop 4 {
@@ -40,6 +43,7 @@ class OcrResultParser {
             parsed := this.tryParse(rawText)
             if (parsed && parsed is Map) {
                 parsed.rawText := rawText
+                FileDelete(A_Desktop "\temp." this.ext)
                 return parsed
             }
             else {
@@ -60,7 +64,12 @@ class OcrResultParser {
                 return this.constructIdcLikeID(rawText)
             }
 
-            if (rawText.includes("港澳") || rawText.includes("台湾")) {
+            if (rawText.includes("港澳通行证")) {
+                guestType := "内地旅客"
+                return this.constructHkMoTravelPermit(rawText)
+            }
+
+            if (rawText.includes("港澳居民") || rawText.includes("台湾居民")) {
                 guestType := "港澳台旅客"
                 return this.constructHkMoTwID(rawText)
             }
@@ -173,6 +182,53 @@ class OcrResultParser {
         return guest
     }
 
+    static constructHkMoTravelPermit(rawText) {
+        guest := Map(
+            "addr", "",
+            "birthday", A_Now,
+            "gender", "男",
+            "guestType", "内地旅客",
+            "idNum", "",
+            "idType", "港澳通行证",
+            "name", "",
+            "regTime", A_Now,
+            "region", "中国",
+            "roomNum", "",
+            "tsId", utils.newGuid(),
+            "tel", "",
+            "guardianInfo", Map()
+        )
+
+        lines := rawText.split("`n")
+       
+        guest["name"] := lines[3]
+        
+        genderAndBirthday := lines[6].replaceThese(["`t", " "], " ").split(" ")
+        guest["gender"] := genderAndBirthday.at(-1)
+        guest["birthday"] := genderAndBirthday.at(-2).replaceThese([",", "."], "-")
+        if (this.getAge(guest["birthday"]) < 18) {
+            guest["guardianInfo"] := Map(
+                "guardianName", ""
+                "guardianTel", ""
+                "guardianRelation", ""
+            )
+        }
+
+        
+        mrzLine := lines.at(-1).split("<")
+        guest["idNum"] := mrzLine[1].substr(3, 11)
+        
+        provinceLine := lines.at(-2).replaceThese([" ", "`t"], ",").split(",")
+        guest["addr"] := provinceLine.Length == 2 ? provinceLine[2] : ""
+
+        isValid := DateDiff(A_Now, "20" mrzLine[2].substr(1, 6), "Days") <= 0
+        if (!isValid) {
+            MsgBox("证件已过期", POPUP_TITLE, "4096 icon!")
+        }
+
+        return guest
+    }
+
     static constructHkMoTwID(rawText) {
         guest := Map(
             "addr", "",
@@ -192,7 +248,6 @@ class OcrResultParser {
             "guardianInfo", Map()
         )
 
-        lineIndexes := [2, 5, 7, 11]
         lines := rawText.split("`n")
 
         isValid := DateDiff(A_Now, lines[7].split("-")[2].replace("."), "Days") <= 0
