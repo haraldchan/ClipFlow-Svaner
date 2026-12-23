@@ -64,11 +64,13 @@ PMN_Settings(settingSignal, profiles) {
     handleEnableOcrVerification(ctrl, _) {
         if (ctrl.Value == false) {
             Win["defined-port"].Value := ""
+            CONFIG.write(["ocr-reader", "ocr-verification"], false)
             CONFIG.write(["ocr-reader", "defined-port"], "")
             return
         }
 
         ctrl.Enabled := false
+        Win["defined-port"].Enabled := false
         Win["defined-port"].Value := ""
         Win["ocr-verify"].Text := "服务搜寻中..."
         
@@ -84,6 +86,7 @@ PMN_Settings(settingSignal, profiles) {
         )
 
         ctrl.Enabled := true
+        Win["defined-port"].Enabled := true
         Win["ocr-verify"].Text := "证件强制核对"
         
         portFound := CONFIG.read(["ocr-reader", "defined-port"]) != ""
