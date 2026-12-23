@@ -151,9 +151,11 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
 
             if (
                 CONFIG.read(["ocr-reader", "ocr-verification"]) == true 
-                && !(incomingGuest["guestType"] == "内地旅客" && definedPort == "90")
-                && (incomingGuest.HasOwnProp("idFromSrc") && ["idFromSrc"] == "scan")
+                ; && !(incomingGuest["guestType"] == "内地旅客" && definedPort == "90")
+                && (incomingGuest.has("idFromSrc") && incomingGuest["idFromSrc"] == "scan")
             ) {
+                TrayTip("OCR 复核中，请稍候...", POPUP_TITLE, "iconi")
+                
                 if (definedPort == "8010") {
                     rsh := ReaderServiceHandler()
                     rsh.findService("8010")
@@ -167,7 +169,12 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
                     }
                 }
 
+                ; Sleep(500)
                 ocrPic := ReaderServiceHandler.getOrigPath(definedPort)
+                if (definedPort == "90" && incomingGuest["idType"] == "普通护照") {
+                    GdiImage.Rotate(ocrPic, 180)
+                }
+
                 ocrReadGuest := OcrResultParser.parse(ocrPic)
                 if (ocrReadGuest is Error) {
                     MsgBox("无法正确识别此证件图片，请目视核对信息", POPUP_TITLE, "T2 4096 icon!")
@@ -186,6 +193,7 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
                         break
                     }
                 }
+                                
                 SetTimer(() => ReadDetails(incomingGuest, ocrPic, db, handleListContentUpdate, ocrReadGuest), -1)
             }
             else {
