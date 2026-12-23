@@ -119,6 +119,24 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
             isBirthday ? "T3 iconi" : "T1.5 iconi"
         )
 
+        ; make a copy of id pic
+        if (ocrReadGuest) {
+            SplitPath(origPic,,, &ext)
+            saveFilename := Format(
+                "{}{}",
+                readGuest["roomNum"] ? readGuest["roomNum"] "-" : "",
+                readGuest["name"] ? readGuest["name"] : ""
+            )
+            saveFolder := Format(
+                "{1}\{2} {3}",
+                ProfileModifyNext.usingDB.value == "uncDB" ? WSMessageParser.uncPicFolder : WSMessageParser.localPicFolder,
+                FormatTime(A_Now, "yyyy-MM-dd"),
+                saveFilename
+            )
+            DirCreate(saveFolder)
+            FileCopy(origPic, saveFolder "\" saveFilename "." ext, true)
+        }
+
         handleClose()
     }
 
@@ -150,7 +168,15 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
 
     handleRedoOcr(*) {
         Win.Hide()
-        ProfileModifyNext.showOcrResult(,, [origPic])
+        
+        if (!ocrReadGuest) {
+            ProfileModifyNext.showOcrResult(,, [origPic])
+        }
+        else {
+            ocrReadGuest := OcrResultParser.parse(origPic)
+            ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest)
+        }
+
         handleClose(false)
     }
 
@@ -181,7 +207,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
         Win.gui.Move(,, winWidth + 40)
 
         if (ocrReadGuest) {
-            ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod", "roomNum"]
+            ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod", "roomNum", "region"]
             
             for (key, val in ocrReadGuest) {
                 k := key
@@ -190,9 +216,11 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                 }
                 ; msgbox k
                 if (val != readGuest[key]) {
-                    conflictKeys.Push(key)
-                    Win[ctrl => ctrl.Name == k.toCase("kebab")][1].SetFont("cRed")
-                    Win[ctrl => ctrl.Name == k.toCase("kebab") "-label"][1].SetFont("cRed")
+                    try {
+                        Win[ctrl => ctrl.Name == k.toCase("kebab")][1].SetFont("cRed")
+                        Win[ctrl => ctrl.Name == k.toCase("kebab") "-label"][1].SetFont("cRed")
+                        conflictKeys.Push(key)           
+                    }
                 }
             }
 
