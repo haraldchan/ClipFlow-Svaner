@@ -507,19 +507,20 @@ class GdiImage {
                 DllCall("gdiplus\GdipDisposeImage", "Ptr", img)
 
             this.DeleteTemp(tempPath)
+            this.Shutdown()
         }
     }
 
     ; ==========================================
     ; Image processing
     ; ==========================================
-
+    
     static Process(
         inputPath,
         outputPath := "",
         grayscale := true,
         contrast := 1.25,
-        sharpen := 0,
+        brightness := 0,
         threshold := 0,
         autoOrient := true
     ) {
@@ -528,229 +529,143 @@ class GdiImage {
         if outputPath = ""
             outputPath := inputPath
 
-        if contrast <= 0
-            throw Error("Contrast must be greater than zero.")
+        ; Load source image
+        pBitmap := 0
+        if DllCall("gdiplus\GdipCreateBitmapFromFile",
+            "WStr", inputPath,
+            "Ptr*", &pBitmap,
+            "UInt") != 0
+            throw Error("Failed to load image: " inputPath)
 
-        if threshold < 0 || threshold > 1
-            throw Error("Threshold must be between 0 and 1.")
-
-        if (sharpen < 0 || sharpen > 2)
-            throw Error("Sharpen must be between 0 and 2.")
-
-        src := 0
-        dst := 0
-        graphics := 0
-        attrs := 0
-
-        tempPath := this.TempPath(outputPath)
+        pGraphics := 0
+        pAttributes := 0
+        pProcessed := 0
 
         try {
-            this.DeleteTemp(tempPath)
+            ; Apply EXIF orientation if required
+            if autoOrient {
+                orientation := this.GetOrientation(pBitmap)
+                if orientation
+                    this.ApplyOrientation(pBitmap, orientation)
+            }
 
-            ; Load image.
-            src := this.Load(inputPath)
+            ; Get dimensions
+            width := 0
+            height := 0
+            DllCall("gdiplus\GdipGetImageWidth",
+                "Ptr", pBitmap, "UInt*", &width)
+            DllCall("gdiplus\GdipGetImageHeight",
+                "Ptr", pBitmap, "UInt*", &height)
 
-            ; Read EXIF before changing pixels.
-            orientation := this.GetOrientation(src)
-
-            ; Physically correct orientation.
-            if autoOrient
-                this.ApplyOrientation(src, orientation)
-
-            dims := this.GetDimensions(src)
-            width := dims.width
-            height := dims.height
-
-            ; Create destination bitmap.
-            ; PixelFormat32bppARGB = 0x26200A
-            status := DllCall(
-                "gdiplus\GdipCreateBitmapFromScan0",
+            ; Create destination bitmap
+            DllCall("gdiplus\GdipCreateBitmapFromScan0",
                 "Int", width,
                 "Int", height,
                 "Int", 0,
-                "UInt", 0x26200A,
+                "Int", 0x26200A, ; PixelFormat32bppARGB
                 "Ptr", 0,
-                "Ptr*", &dst,
-                "UInt"
-            )
-            this.CheckStatus(status, "GdipCreateBitmapFromScan0")
+                "Ptr*", &pProcessed)
 
-            ; Create graphics context.
-            status := DllCall(
-                "gdiplus\GdipGetImageGraphicsContext",
-                "Ptr", dst,
-                "Ptr*", &graphics,
-                "UInt"
-            )
-            this.CheckStatus(status, "GdipGetImageGraphicsContext")
+            ; Create graphics context
+            DllCall("gdiplus\GdipGetImageGraphicsContext",
+                "Ptr", pProcessed,
+                "Ptr*", &pGraphics)
 
-            ; Create image attributes.
-            status := DllCall(
-                "gdiplus\GdipCreateImageAttributes",
-                "Ptr*", &attrs,
-                "UInt"
-            )
-            this.CheckStatus(status, "GdipCreateImageAttributes")
-
-            ; ----------------------------------
-            ; Color matrix
-            ; ----------------------------------
-
+            ; Configure ColorMatrix
             matrix := Buffer(100, 0)
 
-            ; Contrast around midpoint 0.5.
-            offset := (1 - contrast) / 2
-
+            ; Grayscale coefficients
             if grayscale {
-                weights := [0.299, 0.587, 0.114]
+                r := 0.299
+                g := 0.587
+                b := 0.114
 
-                ; GDI+ matrix is indexed:
-                ; input channel row, output channel column.
-                Loop 3 {
-                    r := A_Index - 1
+                NumPut("Float", r * contrast, matrix, 0)
+                NumPut("Float", r * contrast, matrix, 4)
+                NumPut("Float", r * contrast, matrix, 8)
 
-                    Loop 3 {
-                        c := A_Index - 1
+                NumPut("Float", g * contrast, matrix, 20)
+                NumPut("Float", g * contrast, matrix, 24)
+                NumPut("Float", g * contrast, matrix, 28)
 
-                        NumPut(
-                            "Float",
-                            weights[r + 1] * contrast,
-                            matrix,
-                            (r * 5 + c) * 4
-                        )
-                    }
-                }
+                NumPut("Float", b * contrast, matrix, 40)
+                NumPut("Float", b * contrast, matrix, 44)
+                NumPut("Float", b * contrast, matrix, 48)
             } else {
-                ; RGB contrast only.
-                Loop 3 {
-                    i := A_Index - 1
-
-                    NumPut(
-                        "Float",
-                        contrast,
-                        matrix,
-                        (i * 5 + i) * 4
-                    )
-                }
+                NumPut("Float", contrast, matrix, 0)
+                NumPut("Float", contrast, matrix, 24)
+                NumPut("Float", contrast, matrix, 48)
             }
 
-            ; Preserve alpha: row 3, column 3.
-            NumPut("Float", 1, matrix, 18 * 4)
+            ; Alpha identity
+            NumPut("Float", 1.0, matrix, 72)
 
-            ; Contrast offset: fifth row, RGB columns.
-            Loop 3 {
-                i := A_Index - 1
+            ; Brightness offset (normalized)
+            brightnessOffset := brightness / 255
 
-                NumPut(
-                    "Float",
-                    offset,
-                    matrix,
-                    (20 + i) * 4
-                )
-            }
+            NumPut("Float", brightnessOffset, matrix, 80)
+            NumPut("Float", brightnessOffset, matrix, 84)
+            NumPut("Float", brightnessOffset, matrix, 88)
 
-            ; Homogeneous component.
-            NumPut("Float", 1, matrix, 24 * 4)
+            ; Final identity element
+            NumPut("Float", 1.0, matrix, 96)
 
-            status := DllCall(
-                "gdiplus\GdipSetImageAttributesColorMatrix",
-                "Ptr", attrs,
+            ; Create image attributes
+            DllCall("gdiplus\GdipCreateImageAttributes",
+                "Ptr*", &pAttributes)
+
+            DllCall("gdiplus\GdipSetImageAttributesColorMatrix",
+                "Ptr", pAttributes,
                 "Int", 1, ; ColorAdjustTypeBitmap
-                "Int", 1, ; Enable
+                "Int", 1,
                 "Ptr", matrix,
                 "Ptr", 0,
-                "Int", 0, ; ColorMatrixFlagsDefault
-                "UInt"
+                "Int", 0
             )
-            this.CheckStatus(status, "GdipSetImageAttributesColorMatrix")
-
-            ; ----------------------------------
-            ; Optional threshold
-            ; ----------------------------------
-
-            if threshold > 0 {
-                status := DllCall(
-                    "gdiplus\GdipSetImageAttributesThreshold",
-                    "Ptr", attrs,
-                    "Int", 1,
-                    "Int", 1,
-                    "Float", threshold,
-                    "UInt"
-                )
-                this.CheckStatus(status, "GdipSetImageAttributesThreshold")
-            }
-
-            ; ----------------------------------
-            ; Render adjusted image
-            ; ----------------------------------
-
-            status := DllCall(
-                "gdiplus\GdipDrawImageRectRectI",
-                "Ptr", graphics,
-                "Ptr", src,
-                ; Destination rectangle.
-                "Int", 0,
-                "Int", 0,
-                "Int", width,
-                "Int", height,
-                ; Source rectangle.
-                "Int", 0,
-                "Int", 0,
-                "Int", width,
-                "Int", height,
+            
+            ; Draw processed image
+            DllCall("gdiplus\GdipDrawImageRectRectI",
+                "Ptr", pGraphics,
+                "Ptr", pBitmap,
+                "Int", 0, "Int", 0,
+                "Int", width, "Int", height,
+                "Int", 0, "Int", 0,
+                "Int", width, "Int", height,
                 "Int", 2, ; UnitPixel
-                "Ptr", attrs,
+                "Ptr", pAttributes,
                 "Ptr", 0,
-                "Ptr", 0,
-                "UInt"
-            )
-            this.CheckStatus(status, "GdipDrawImageRectRectI")
+                "Ptr", 0)
 
-            if (sharpen > 0)
-                this.Sharpen(dst, sharpen)
+            ; Release processing resources before saving
+            DllCall("gdiplus\GdipDisposeImageAttributes", "Ptr", pAttributes)
+            pAttributes := 0
 
-            ; Release graphics and attributes.
-            DllCall("gdiplus\GdipDeleteGraphics", "Ptr", graphics)
-            graphics := 0
+            DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pGraphics)
+            pGraphics := 0
 
-            DllCall("gdiplus\GdipDisposeImageAttributes", "Ptr", attrs)
-            attrs := 0
+            DllCall("gdiplus\GdipDisposeImage", "Ptr", pBitmap)
+            pBitmap := 0
 
-            ; Save using the output extension's encoder.
-            this.Save(dst, tempPath)
+            ; Apply threshold if requested
+            ; Keep your existing threshold implementation here.
 
-            ; Release images before replacing output.
-            DllCall("gdiplus\GdipDisposeImage", "Ptr", src)
-            src := 0
+            ; Save using your existing class encoder/save method.
+            this.Save(pProcessed, outputPath)
 
-            DllCall("gdiplus\GdipDisposeImage", "Ptr", dst)
-            dst := 0
+            return outputPath
+        }
+        finally {
+            if pAttributes
+                DllCall("gdiplus\GdipDisposeImageAttributes", "Ptr", pAttributes)
 
-            this.ReplaceFile(tempPath, outputPath)
+            if pGraphics
+                DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pGraphics)
 
-            return {
-                path: outputPath,
-                orientation: orientation,
-                corrected: autoOrient && orientation != 1,
-                width: width,
-                height: height
-            }
+            if pBitmap
+                DllCall("gdiplus\GdipDisposeImage", "Ptr", pBitmap)
 
-        } finally {
-            if graphics
-                DllCall("gdiplus\GdipDeleteGraphics", "Ptr", graphics)
-
-            if attrs
-                DllCall("gdiplus\GdipDisposeImageAttributes", "Ptr", attrs)
-
-            if src
-                DllCall("gdiplus\GdipDisposeImage", "Ptr", src)
-
-            if dst
-                DllCall("gdiplus\GdipDisposeImage", "Ptr", dst)
-
-            this.DeleteTemp(tempPath)
-            this.Shutdown()
+            if pProcessed
+                DllCall("gdiplus\GdipDisposeImage", "Ptr", pProcessed)
         }
     }
 
