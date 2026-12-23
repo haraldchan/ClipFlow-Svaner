@@ -3,6 +3,8 @@
 ; parsers
 #Include parsers\ws-message-formatter.ahk
 #Include parsers\psb-sheet-exporter.ahk
+#Include parsers\ocr-result-parser.ahk
+#Include parsers\passport-mrz.ahk
 ; components
 #Include components\pmn-app.ahk
 #Include components\guest-profile-list.ahk
@@ -16,10 +18,8 @@
 #Include macros\fill-in.ahk
 #Include macros\fill-psb.ahk
 #Include macros\waterfall.ahk
-; ocr reader
-#Include ocr-reader\ocr-result-parser.ahk
-#Include ocr-reader\passport-mrz.ahk
-#Include ocr-reader\reader-service-handler.ahk
+; ws handler
+#Include ws-handler\reader-service-handler.ahk
 
 
 class ProfileModifyNext {
