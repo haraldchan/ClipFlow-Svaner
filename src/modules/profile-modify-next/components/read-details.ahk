@@ -197,14 +197,27 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
     origPicOrientation := "up"
     conflictKeys := []
     onMount() {
-        Win["id-pic"].GetPos(,, &width, &height)
-        origPicWidth := width
-        origPicHeight := height
-        Win["id-pic-gb"].Move(,, width + 40)
-        
         Win.Show()
         Win.gui.GetPos(,, &winWidth)
         Win.gui.Move(,, winWidth + 40)
+
+        Win["id-pic"].GetPos(,, &width, &height)
+        ; adapt for mrz only
+        if ((width / height) > 2.5) {
+            prevWidth := width
+            width := width / 2
+            Win["id-pic"].Move(,,width)
+
+            Win["read-detail-sb"].GetPos(,, &rdWidth)
+            Win["id-pic"].GetPos(,, &idPicWidth)
+            Win.gui.Move(,, rdWidth + idPicWidth + 100)
+        }
+
+        origPicWidth := width
+        origPicHeight := height
+
+        Win["id-pic-gb"].Move(,, width + 40)
+        
 
         if (ocrReadGuest) {
             ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod", "roomNum", "region"]
@@ -235,6 +248,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
             }
         }
         
+
         SetTimer(detectWindowIsActive, 1000)
     }
 
@@ -421,8 +435,10 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
             },
             () => [
                 Win.AddButton("xs5 yp w25 h20", ">>").SetFont("bold").onClick(handleShowOcrRawText),
-                Win.AddPic("vid-pic xs20 yp+30 w-1 h" . (defineStackboxHeight() - 50), origPic)
-                   .onDoubleClick((*) => Run(origPic), Win.Opt("-AlwaysOnTop")),
+                Win.AddPic(
+                    "vid-pic xs20 yp+30 w-1 " . 
+                    "h" . (defineStackboxHeight() - 50), origPic
+                    ).onDoubleClick((*) => Run(origPic), Win.Opt("-AlwaysOnTop")),
                 Win.AddButton("vrt-left @align[y]:close-btn @align[x]:id-pic-gb h30 w30", "↺").SetFont("s13").onClick(handlePicRotate),
                 Win.AddButton("vrt-right @align[y]:close-btn x+5 h30 w30", "↻").SetFont("s13").onClick(handlePicRotate),
                 Win.AddButton("@align[y]:close-btn x+5 h30 w110 " (!origPic ? "Disabled" : ""), "重新识别").onClick(handleRedoOcr),
