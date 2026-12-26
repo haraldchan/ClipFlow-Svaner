@@ -81,39 +81,47 @@ class ReaderServiceHandler {
     }
 
     connect(port) {
-        return WebSocket(
-            "ws://127.0.0.1:" port, {
-                Message: (self, data) => this.onMessageCallback(data),
-                Open: (*) => this.onOpenCallback(port),
-                Close: (*) => this.onCloseCallback(),
-            },
-        )
+        return ReaderWebSocket("ws://127.0.0.1:" port, this)
     }
 
     findService(definedPort := "") {
         this.isFindingService := true
 
-        if (this.ws) {
-            this.ws.Disconnect()
-        }
+        ; Disconnect previous socket
+        oldWs := this.ws
         this.ws := ""
+
+        if (oldWs) {
+            oldWs.WsClose()
+        }
+
         this.isConnected.set("connecting")
 
-        iter := definedPort ? Map(definedPort, ReaderServiceHandler.portsWithMakers[definedPort]) : ReaderServiceHandler.portsWithMakers
+        iter := definedPort
+            ? Map(definedPort, ReaderServiceHandler.portsWithMakers[definedPort])
+            : ReaderServiceHandler.portsWithMakers
+
         for (port, maker in iter) {
             if (port == 0) {
                 break
             }
 
             this.port.set(port)
-            ws := this.connect(port)
 
-            if (ws.readyState == WebSocket.OPEN) {
-                this.ws := ws
-                this.isFindingService := false
-                CONFIG.write(["ocr-reader", "defined-port"], this.port.value)
-                return
+            try {
+                ws := this.connect(port)
             }
+            catch as err {
+                OutputDebug("Reader service " port ": " err.Message)
+                continue
+            }
+
+            this.ws := ws
+            this.isFindingService := false
+            this.isConnected.set("connected")
+
+            CONFIG.write(["ocr-reader", "defined-port"], this.port.value)
+            return
         }
 
         this.isFindingService := false
@@ -230,10 +238,51 @@ class ReaderServiceHandler {
         this.isConnected.set("connected")
     }
 
-    onCloseCallback() {
+    onSocketClose(ws, err) {
+        ; Ignore callbacks from an old connection
+        if (this.ws != ws) {
+            return
+        }
+
         this.ws := ""
+
         if (!this.isFindingService) {
             this.isConnected.set("disconnected")
+        }
+    }
+}
+
+class ReaderWebSocket extends WebSockets.Client {
+    handler := ""
+
+    __New(url, handler) {
+        this.handler := handler
+        super.__New(url)
+    }
+
+    send(data) {
+        this.SendText(data)
+    }
+
+    onMessage(data) {
+        ; msgbox("ReaderWebSocket: onMessage received")
+        this.handler.onMessageCallback(data)
+    }
+
+    onClose(err) {
+        ; msgbox("ReaderWebSocket: onClose, err=" err)
+        super.onClose(err)
+        this.handler.onSocketClose(this, err)
+    }
+
+    onRead(err) {
+        ; msgbox("ReaderWebSocket: onRead fired, err=" err)
+        try {
+            super.onRead(err)
+        }
+        catch as e {
+            ; msgbox("ReaderWebSocket: onRead exception: " e.Message)
+            throw e
         }
     }
 }
