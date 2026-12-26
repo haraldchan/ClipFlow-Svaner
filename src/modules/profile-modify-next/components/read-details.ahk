@@ -411,7 +411,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
             () => [
                 Win.AddEdit(
                     "Hidden ReadOnly -Wrap vocr-raw-text xs15 yp+25 w215 h" String(defineStackboxHeight() - 45), 
-                    ocrReadGuest ? ocrReadGuest.rawText : readGuest.rawText
+                    ocrReadGuest ? ocrReadGuest.rawText : readGuest.HasOwnProp("rawText") ? readGuest.rawText : ""
                 )
             ]
         )
@@ -424,7 +424,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                     options: "s10 bold"
                 },
                 groupbox: {
-                    title:  "        证件图片",
+                    title: Format("{}证件图片", (readGuest.HasOwnProp("rawText") || ocrReadGuest) ? " ".repeat(8) : ""),
                     options: (
                         "vid-pic-gb Section "
                         "@align[y]:read-detail-sb " 
@@ -434,7 +434,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                 }
             },
             () => [
-                Win.AddButton("xs5 yp w25 h20", ">>").SetFont("bold").onClick(handleShowOcrRawText),
+                ((readGuest.HasOwnProp("rawText") || ocrReadGuest) && Win.AddButton("xs5 yp w25 h20", ">>").SetFont("bold").onClick(handleShowOcrRawText)),
                 Win.AddPic(
                     "vid-pic xs20 yp+30 w-1 " . 
                     "h" . (defineStackboxHeight() - 50), origPic
