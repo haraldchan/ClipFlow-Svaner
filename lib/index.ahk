@@ -9,6 +9,7 @@
 #Include utils.ahk
 #Include suspend-controller.ahk
 #Include socket.ahk
+#Include web-sockets.ahk
 #Include RapidOcr\RapidOcr.ahk
 #Include ws-min.ahk
 #Include gdi-image.ahk
