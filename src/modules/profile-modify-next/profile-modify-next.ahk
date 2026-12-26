@@ -119,6 +119,8 @@ class ProfileModifyNext {
 
         img := files[1]
         guestProfile := OcrResultParser.parse(img)
+        rawText := guestProfile.rawText
+
         if (guestProfile is Error) {
             MsgBox("无法正确识别此证件图片，请目视补全信息", POPUP_TITLE, "T2 4096 icon!")
             switch (guestProfile.guestType) {
@@ -133,6 +135,7 @@ class ProfileModifyNext {
             }
             guestProfile["regTime"] := A_Now
             guestProfile["tsId"] := utils.newGuid()
+            guestProfile.rawText := rawText
         }
         else if (!guestProfile) {
             MsgBox("非证件图片。", POPUP_TITLE, "T2 4096 icon!")
