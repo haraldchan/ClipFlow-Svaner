@@ -41,8 +41,9 @@ class OcrResultParser {
         loop 4 {
             rawText := this.getRawText(imgFile)
             parsed := this.tryParse(rawText)
+            parsed.rawText := rawText
+
             if (parsed && parsed is Map) {
-                parsed.rawText := rawText
                 FileDelete(A_Desktop "\temp." this.ext)
                 return parsed
             }
@@ -51,7 +52,6 @@ class OcrResultParser {
             }
 
             if (A_Index == 4 && parsed is Error) {
-                parsed.rawText := ""
                 return parsed
             }
         }
@@ -74,7 +74,7 @@ class OcrResultParser {
                 return this.constructHkMoTwID(rawText)
             }
 
-            if (rawText.toLower().includes("ssport")) {
+            if (rawText.toLower().includes("<<<")) {
                 guestType := "国外旅客"
                 return this.constructPassport(rawText)
             }
@@ -83,6 +83,7 @@ class OcrResultParser {
                 guestType := "国外旅客"
                 return this.constructChineseGreencard(rawText)
             }
+
         }
         catch Error as err {
             err.guestType := guestType
@@ -200,9 +201,9 @@ class OcrResultParser {
         )
 
         lines := rawText.split("`n")
-       
+
         guest["name"] := lines[3]
-        
+
         genderAndBirthday := lines[6].replaceThese(["`t", " "], " ").split(" ")
         guest["gender"] := genderAndBirthday.at(-1)
         guest["birthday"] := genderAndBirthday.at(-2).replaceThese([",", "."], "-")
@@ -214,10 +215,10 @@ class OcrResultParser {
             )
         }
 
-        
+
         mrzLine := lines.at(-1).split("<")
         guest["idNum"] := mrzLine[1].substr(3, 11)
-        
+
         provinceLine := lines.at(-2).replaceThese([" ", "`t"], ",").split(",")
         guest["addr"] := provinceLine.Length == 2 ? provinceLine[2] : ""
 
@@ -277,7 +278,13 @@ class OcrResultParser {
 
     static constructPassport(rawText) {
         lines := rawText.split("`n")
-        isChinese := rawText.includes("中华人民共和国")
+
+        mrzLines := lines.at(-2) . "`n" . lines.at(-1)
+        validateRes := PassportMRZ.Validate(mrzLines)
+        mrzRes := PassportMRZ.parse(mrzLines)
+
+        isChinese := mrzRes["IssuingCountry"] == "CHN"
+        isMrzOnly := lines.Length == 2 && validateRes["Format"] == "TD3"
 
         guest := Map(
             "addr", "",
@@ -298,25 +305,29 @@ class OcrResultParser {
             "guardianInfo", Map()
         )
 
-        mrzLines := lines.at(-2) . "`n" . lines.at(-1)
-        validateRes := PassportMRZ.Validate(mrzLines)
 
-        mrzRes := PassportMRZ.parse(mrzLines)
         if !(DateDiff(A_Now, mrzRes["ExpiryDate"].replace("-"), "Days") <= 0) {
             MsgBox("证件已过期", POPUP_TITLE, "4096 icon!")
         }
 
-        guest["addr"] := isChinese 
-            ? lines[lines.findIndex(l => (l.includes("issue") || l.includes("签发"))) + 1].split("/")[1]
-            : PMN_FillIn.dict.iso3661List.find(item => item["alpha3"] == mrzRes["Nationality"])["nameCN"]
+        guest["addr"] := PMN_FillIn.dict.iso3661List.find(item => item["alpha3"] == mrzRes["Nationality"])["nameCN"]
+        if (isChinese && !isMrzOnly) {
+            guest["addr"] := lines[lines.findIndex(l => (l.includes("issue") || l.includes("签发"))) + 1].split("/")[1]
+        }
+        else {
+            guest["addr"] := ""
+        }
+
         guest["birthday"] := mrzRes["DateOfBirth"]
         guest["gender"] := mrzRes["Sex"] == "M" ? "男" : "女"
         guest["idNum"] := mrzRes["DocumentNumber"]
         guest["nameFirst"] := this.correctAlpha(mrzRes["GivenNames"])
         guest["nameLast"] := this.correctAlpha(mrzRes["Surname"])
-        guest["name"] := isChinese 
-            ? lines[lines.findIndex(l => (l.includes("Name") || l.includes("姓名"))) + 1].split("/")[1]
-            : guest["nameLast"] ", " guest["nameFirst"]
+        guest["name"] := guest["nameLast"] ", " guest["nameFirst"]
+        if (isChinese && !isMrzOnly) {
+            guest["name"] := lines[lines.findIndex(l => (l.includes("Name") || l.includes("姓名"))) + 1].split("/")[1]
+        }
+
         guest["region"] := isChinese ? "中国" : ""
         guest["country"] := isChinese ? "" : guest["addr"]
 
