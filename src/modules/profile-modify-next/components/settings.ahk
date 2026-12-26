@@ -77,7 +77,7 @@ PMN_Settings(settingSignal, profiles) {
         rsh := ReaderServiceHandler()
         rsh.findService()
         if (rsh.ws) {
-            rsh.ws.Disconnect()
+            rsh.ws.wsClose()
         }
         rsh := ""
 

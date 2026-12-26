@@ -41,7 +41,7 @@ WsNativeReader(App) {
     handleEnableWsReader(ctrl, _) {
         if (ctrl.Value == false) {
             if (rsh.ws) {
-                rsh.ws.disconnect()
+                rsh.ws.wsClose()
             }
 
             connStatus.set("已断开连接")
@@ -71,10 +71,10 @@ WsNativeReader(App) {
         }
 
         if (rsh.port.value == "8010") {
-            rsh.ws.send(JSON.stringify({ command: "saveWhite" }))
+            rsh.ws.sendText(JSON.stringify({ command: "saveWhite" }))
         }
 
-        rsh.ws.send(JSON.stringify({ command: ctrl.Name.replace("-btn") }))
+        rsh.ws.sendText(JSON.stringify({ command: ctrl.Name.replace("-btn") }))
 
         App["read-btn"].Enabled := true
         App["scan-btn"].Enabled := true

@@ -161,7 +161,7 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
                     rsh.findService("8010")
 
                     if (rsh.ws) {
-                        rsh.ws.send(JSON.stringify({ command: "saveWhite" })) 
+                        rsh.ws.sendText(JSON.stringify({ command: "saveWhite" })) 
                     }
                     else {
                         MsgBox("无法连接到雄帝后台服务。", POPUP_TITLE, "4096 T2 iconx")
