@@ -39,12 +39,12 @@ ListenerHub(App) {
         ;     callback: (*) => MsgBox("Hello World!`n`nClipped:`n" . A_Clipboard)
         ; })
 
-        clbListeners.addListener({
-            description: "SPayPos 复制卡号",
-            type: "persist",
-            isOn: false,
-            callback: (*) => TransactionEntry_Action.copyFromSPayPos()
-        })
+        ; clbListeners.addListener({
+        ;     description: "SPayPos 复制卡号",
+        ;     type: "persist",
+        ;     isOn: false,
+        ;     callback: (*) => TransactionEntry_Action.copyFromSPayPos()
+        ; })
     }
 
     render() {
