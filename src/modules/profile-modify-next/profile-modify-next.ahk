@@ -78,8 +78,7 @@ class ProfileModifyNext {
         })
 
         ; mount module component
-        PMN_App(App, this.title, this.switchDB.Bind(this), this.identifier, &handleListUpdate)
-        this.handleListUpdate := handleListUpdate
+        PMN_App(App, this.title, this.switchDB.Bind(this), this.identifier)
 
         ; init ocr
         this.enableDropFiles(App)
@@ -131,7 +130,7 @@ class ProfileModifyNext {
                 case "国外旅客":
                     guestProfile := ProfileAbroadMap
                 default:
-                    return
+                    guestProfile := ProfileMainlandMap
             }
             guestProfile["regTime"] := A_Now
             guestProfile["tsId"] := utils.newGuid()
@@ -142,6 +141,23 @@ class ProfileModifyNext {
             return
         }
 
-        ReadDetails(guestProfile, files[1], this.switchDB.Bind(this), ObjBindMethod(this, "handleListUpdate"))
+        ReadDetails(guestProfile, files[1], this.switchDB.Bind(this))
+    }
+
+    static copyIdPic(picPath, guestName, roomNum := "") {
+        SplitPath(picPath,,, &ext)
+        saveFilename := Format(
+            "{}{}",
+            roomNum ? roomNum "-" : "",
+            guestName
+        )
+        saveFolder := Format(
+            "{1}\{2} {3}",
+            ProfileModifyNext.usingDB.value == "uncDB" ? WSMessageParser.uncPicFolder : WSMessageParser.localPicFolder,
+            FormatTime(A_Now, "yyyy-MM-dd"),
+            saveFilename
+        )
+        DirCreate(saveFolder)
+        FileCopy(picPath, saveFolder "\" saveFilename "." ext, true)
     }
 }
