@@ -153,7 +153,6 @@ class ReaderServiceHandler {
                 parsedProfile,
                 picPath,
                 ProfileModifyNext.switchDB.Bind(ProfileModifyNext),
-                ObjBindMethod(ProfileModifyNext, "handleListUpdate"),
                 (IsSet(ocrProfile) && !(ocrProfile is Error)) && ocrProfile
             )
         }
