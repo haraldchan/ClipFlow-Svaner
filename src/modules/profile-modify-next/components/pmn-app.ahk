@@ -4,7 +4,7 @@
  * @param {()=>Datebase} db 
  * @param {String} identifier 
  */
-PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
+PMN_App(App, moduleTitle, db, identifier) {
     ; server agent delegate/ enable QM2 panel
     isDelegate := signal(false)
     effect(isDelegate, curIsDelegate => App["guest-profile-list"].Move(, , curIsDelegate ? 470 : 658))
@@ -149,28 +149,27 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
             definedPort := CONFIG.read(["ocr-reader", "defined-port"])
             incomingGuest["regTime"] := A_Now
 
-            if (
-                CONFIG.read(["ocr-reader", "ocr-verification"]) == true 
-                ; && !(incomingGuest["guestType"] == "内地旅客" && definedPort == "90")
-                && (incomingGuest.has("idFromSrc") && incomingGuest["idFromSrc"] == "scan")
-            ) {
+            if (definedPort == "8010") {
+                rsh := ReaderServiceHandler()
+                rsh.findService("8010")
+
+                if (rsh.ws) {
+                    rsh.ws.sendText(JSON.stringify({ command: "saveWhite" })) 
+                }
+                else {
+                    MsgBox("无法连接到雄帝后台服务。", POPUP_TITLE, "4096 T2 iconx")
+                    return
+                }
+            }
+
+            if (incomingGuest.has("idFromSrc") && incomingGuest["idFromSrc"] == "scan") {
+                ocrPic := ReaderServiceHandler.getOrigPath(definedPort)
+                ProfileModifyNext.copyIdPic(ocrPic, incomingGuest["name"], incomingGuest["roomNum"])
+            }
+
+            if (CONFIG.read(["ocr-reader", "ocr-verification"]) == true && IsSet(ocrPic)) {
                 TrayTip("OCR 复核中，请稍候...", POPUP_TITLE, "iconi")
                 
-                if (definedPort == "8010") {
-                    rsh := ReaderServiceHandler()
-                    rsh.findService("8010")
-
-                    if (rsh.ws) {
-                        rsh.ws.sendText(JSON.stringify({ command: "saveWhite" })) 
-                    }
-                    else {
-                        MsgBox("无法连接到雄帝后台服务。", POPUP_TITLE, "4096 T2 iconx")
-                        return
-                    }
-                }
-
-                ; Sleep(500)
-                ocrPic := ReaderServiceHandler.getOrigPath(definedPort)
                 if (definedPort == "90" && incomingGuest["idType"] == "普通护照") {
                     GdiImage.Rotate(ocrPic, 180)
                 }
@@ -178,23 +177,12 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
                 ocrReadGuest := OcrResultParser.parse(ocrPic)
                 if (ocrReadGuest is Error) {
                     MsgBox("无法正确识别此证件图片，请目视核对信息", POPUP_TITLE, "T2 4096 icon!")
-                    SetTimer(() => ReadDetails(incomingGuest, ocrPic, db, handleListContentUpdate), -1)
+                    SetTimer(() => ReadDetails(incomingGuest, ocrPic, db), -1)
                     A_Clipboard := ""
                     return
                 }
-
-                ignoreKeys := ["guardianInfo", "regTime", "tel", "tsId", "isMod", "roomNum"]
-                for (key, val in ocrReadGuest) {
-                    k := key
-                    if (ignoreKeys.find(ik => ik == k)) {
-                        continue
-                    }
-                    if (val != incomingGuest[key]) {
-                        break
-                    }
-                }
                                 
-                SetTimer(() => ReadDetails(incomingGuest, ocrPic, db, handleListContentUpdate, ocrReadGuest), -1)
+                SetTimer(() => ReadDetails(incomingGuest, ocrPic, db, ocrReadGuest), -1)
             }
             else {
                 res := db().add(JSON.stringify(incomingGuest))
@@ -319,7 +307,7 @@ PMN_App(App, moduleTitle, db, identifier, &handleListUpdate) {
         listContent.set(loadedItems)
         App["select-all-btn"].Value := false
     }
-    handleListUpdate := handleListContentUpdate
+    ProfileModifyNext.handleListUpdate := handleListContentUpdate
 
     ; detect age for specific service 
     ELDERLY_AGE := 60
