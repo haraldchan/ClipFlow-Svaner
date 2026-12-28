@@ -3,9 +3,8 @@
  * @param {Map} readGuest 
  * @param {String} origPic
  * @param {()=>Datebase} db
- * @param {Func} handleListUpdate
  */
-ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
+ReadDetails(readGuest, origPic, db, ocrReadGuest := "") {
     winTitle := "证件信息"
 
     Win := Svaner({
@@ -33,7 +32,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
 
     handleClose(updateList := true) {
         if (updateList) {
-            handleListUpdate()
+            ProfileModifyNext.handleListUpdate()
         }
         
         SetTimer(detectWindowIsActive, 0)
@@ -96,6 +95,30 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
         }
     }
 
+    guestTypes := ["内地旅客", "港澳台旅客", "国外旅客"]
+    handleReCastGuestType(ctrl, _) {
+        guestProfile := Map()
+        switch (ctrl.Text) {
+            case "内地旅客":
+                guestProfile := ProfileMainlandMap
+            case "港澳台旅客":
+                guestProfile := ProfileHkMoTwMap
+            case "国外旅客":
+                guestProfile := ProfileAbroadMap
+        }
+
+        for (key, val in readGuest) {
+            guestProfile[key] := val
+        }
+        guestProfile["guestType"] := ctrl.Text
+        guestProfile["regTime"] := A_Now
+        guestProfile.rawText := readGuest.rawText
+
+        ReadDetails(guestProfile, origPic, db)
+
+        handleClose(false)
+    }
+
     handleSave(*) {
         if (readGuest.has("guardianInfo") && readGuest["guardianInfo"].Capacity > 0) {
             for (key, val in readGuest["guardianInfo"]) {
@@ -112,34 +135,17 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
             return
         }
 
-        isBirthday := readGuest["birthday"] == FormatTime(A_Now, "yyyy-MM-dd")
-        MsgBox(
-            Format("已保存信息：{1}{2}", readGuest["name"], isBirthday ? "`n`n此客人今天生日！" : ""),
-            winTitle,
-            isBirthday ? "T3 iconi" : "T1.5 iconi"
-        )
+        ; isBirthday := readGuest["birthday"] == FormatTime(A_Now, "yyyy-MM-dd")
+        ; MsgBox(
+        ;     Format("已保存信息：{1}{2}", readGuest["name"], isBirthday ? "`n`n此客人今天生日！" : ""),
+        ;     winTitle,
+        ;     isBirthday ? "T3 iconi" : "T1.5 iconi"
+        ; )
 
-        ; make a copy of id pic
-        if (ocrReadGuest) {
-            SplitPath(origPic,,, &ext)
-            saveFilename := Format(
-                "{}{}",
-                readGuest["roomNum"] ? readGuest["roomNum"] "-" : "",
-                readGuest["name"] ? readGuest["name"] : ""
-            )
-            saveFolder := Format(
-                "{1}\{2} {3}",
-                ProfileModifyNext.usingDB.value == "uncDB" ? WSMessageParser.uncPicFolder : WSMessageParser.localPicFolder,
-                FormatTime(A_Now, "yyyy-MM-dd"),
-                saveFilename
-            )
-            DirCreate(saveFolder)
-            FileCopy(origPic, saveFolder "\" saveFilename "." ext, true)
-        }
+        ProfileModifyNext.copyIdPic(origPic, readGuest["name"], readGuest["roomNum"])
 
         handleClose()
     }
-
 
     handlePicRotate(ctrl, _) {
         prevPicPath := Win["id-pic"].Value
@@ -159,7 +165,6 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
 
 
         Win.gui.GetPos(,, &curWindowWidth)
-        isExpanded := Win["ocr-raw-text"].Visible
         Win["ocr-raw-text"].GetPos(,, &rawTextGbWidth)
         Win.gui.Move(,, curWindowWidth - (prevPicWidth + 40) + calcWidth + 40)
 
@@ -174,7 +179,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
         }
         else {
             ocrReadGuest := OcrResultParser.parse(origPic)
-            ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest)
+            ReadDetails(readGuest, origPic, db, ocrReadGuest)
         }
 
         handleClose(false)
@@ -227,7 +232,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                 if (ignoreKeys.find(ik => ik == k) || !readGuest.Has(k)) {
                     continue
                 }
-                ; msgbox k
+
                 if (val != readGuest[key]) {
                     try {
                         Win[ctrl => ctrl.Name == k.toCase("kebab")][1].SetFont("cRed")
@@ -248,7 +253,6 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
             }
         }
         
-
         SetTimer(detectWindowIsActive, 1000)
     }
 
@@ -303,7 +307,12 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                 ],
                 ; gender
                 Win.AddText("@use:pd-label vgender-label", "性别"),
-                Win.AddDDL("vgender x+5 w150 Choose" . (readGuest["gender"] == "男" ? 1 : 2), ["男", "女"]).onChange(handleProfileUpdate),
+                Win.AddDDL("vgender x+5 w150 Choose" (readGuest["gender"] == "男" ? 1 : 2), ["男", "女"]).onChange(handleProfileUpdate),
+                ; guest type casting
+                !ocrReadGuest && [
+                    Win.AddText("@use:pd-label vguest-type-label", "旅客类型"),
+                    Win.AddDDL("vguest-type x+5 w150 Choose" . (guestTypes.findIndex(g => g == readGuest["guestType"])), guestTypes).onChange(handleReCastGuestType)
+                ],
                 ; id type/num
                 Win.AddText("@use:pd-label vid-type-label", "证件类型"),
                 Win.AddDDL("vid-type x+5 w150 0x3 Choose" . (OcrResultParser.idTypes.findIndex(t => t == readGuest["idType"])), OcrResultParser.idTypes).onChange(handleProfileUpdate),
@@ -313,10 +322,10 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                 Win.AddText("@use:pd-label vbirthday-label", "生日"),
                 Win.AddDateTime("vbirthday x+5 w150 h25  Choose" . readGuest["birthday"].replace("-", "")).onChange(handleProfileUpdate),
                 ; addr/region/country
-                Win.AddText("@use:pd-label vaddr-label", "地址/地区"),
+                Win.AddText("@use:pd-label " (readGuest["guestType"] == "国外旅客" ? "vaddr-label" : "vcountry-label"), "地址/地区"),
                 readGuest["guestType"] == "国外旅客" 
                     ? Win.AddComboBox(
-                        "vaddr x+5 yp+3 w150 Choose" . PMN_FillIn.dict.iso3661List.map(item => item["nameCN"]).findIndex(item => item == readGuest["addr"]), 
+                        "vcountry x+5 yp+3 w150 Choose" . PMN_FillIn.dict.iso3661List.map(item => item["nameCN"]).findIndex(item => item == readGuest["addr"]), 
                         countryList
                      ).onChange(handleCountrySelect, 500)
                     : Win.AddEdit("vaddr @use:pd-edit", readGuest["addr"]).onChange(handleProfileUpdate),
@@ -383,9 +392,14 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                     ; birthday
                     Win.AddText("@use:pd-label", "生日"),
                     Win.AddDateTime("Disabled x+5 w150 h25  Choose" . ocrReadGuest["birthday"].replace("-", "")),
-                    ; addr
+                    ; addr/region/country
                     Win.AddText("@use:pd-label", "地址/地区"),
-                    Win.AddEdit("ReadOnly @use:pd-edit", ocrReadGuest["addr"]),
+                    readGuest["guestType"] == "国外旅客" 
+                        ? Win.AddComboBox(
+                            "x+5 yp+3 w150 Choose" . PMN_FillIn.dict.iso3661List.map(item => item["nameCN"]).findIndex(item => item == readGuest["addr"]), 
+                            countryList
+                         )
+                        : Win.AddEdit("@use:pd-edit", readGuest["addr"]),
                     ; conflict state
                     Win.AddText("vconflict-state @align[y]:close-btn @align[xw]:ocr-read-detail-sb h30 0x200 Center", "").SetFont("s13 bold")
                 ]
@@ -424,7 +438,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                     options: "s10 bold"
                 },
                 groupbox: {
-                    title: Format("{}证件图片", (readGuest.HasOwnProp("rawText") || ocrReadGuest) ? " ".repeat(8) : ""),
+                    title: " ".repeat(8) . "证件图片",
                     options: (
                         "vid-pic-gb Section "
                         "@align[y]:read-detail-sb " 
@@ -434,7 +448,7 @@ ReadDetails(readGuest, origPic, db, handleListUpdate, ocrReadGuest := "") {
                 }
             },
             () => [
-                ((readGuest.HasOwnProp("rawText") || ocrReadGuest) && Win.AddButton("xs5 yp w25 h20", ">>").SetFont("bold").onClick(handleShowOcrRawText)),
+                Win.AddButton("xs5 yp w25 h20", ">>").SetFont("bold").onClick(handleShowOcrRawText),
                 Win.AddPic(
                     "vid-pic xs20 yp+30 w-1 " . 
                     "h" . (defineStackboxHeight() - 50), origPic
