@@ -41,6 +41,13 @@ class OcrResultParser {
         loop 4 {
             rawText := this.getRawText(imgFile)
             parsed := this.tryParse(rawText)
+            if (!parsed) {
+                parsed := Error("无法识别")
+                parsed.rawText := rawText
+                parsed.guestType := "unknown"
+                return parsed
+            }
+
             parsed.rawText := rawText
 
             if (parsed && parsed is Map) {
@@ -63,27 +70,26 @@ class OcrResultParser {
                 guestType := "内地旅客"
                 return this.constructIdcLikeID(rawText)
             }
-
+            
             if (rawText.includes("港澳通行证")) {
                 guestType := "内地旅客"
                 return this.constructHkMoTravelPermit(rawText)
             }
-
+                        
             if (rawText.includes("港澳居民") || rawText.includes("台湾居民")) {
                 guestType := "港澳台旅客"
                 return this.constructHkMoTwID(rawText)
             }
-
+            
             if (rawText.toLower().includes("<<<")) {
                 guestType := "国外旅客"
                 return this.constructPassport(rawText)
             }
-
+            
             if (rawText.includes("国家移民管理局")) {
                 guestType := "国外旅客"
                 return this.constructChineseGreencard(rawText)
             }
-
         }
         catch Error as err {
             err.guestType := guestType
@@ -125,7 +131,7 @@ class OcrResultParser {
         windows := ["姓名", "性别", "出生", "民族", "住址", "公民身份号码"]
         jointText := rawText.replaceThese([" ", "`n", "`t"])
 
-        isMainlander := jointText.includes("民族")
+        isMainlander := !(rawText.split("`n").at(-1).replaceThese(["公民身份号码", "`t", " "]).startsWith("8"))
 
         guest := Map(
             "addr", "",
@@ -314,9 +320,9 @@ class OcrResultParser {
         if (isChinese && !isMrzOnly) {
             guest["addr"] := lines[lines.findIndex(l => (l.includes("issue") || l.includes("签发"))) + 1].split("/")[1]
         }
-        else {
-            guest["addr"] := ""
-        }
+        ; else {
+        ;     guest["addr"] := ""
+        ; }
 
         guest["birthday"] := mrzRes["DateOfBirth"]
         guest["gender"] := mrzRes["Sex"] == "M" ? "男" : "女"
@@ -364,7 +370,7 @@ class OcrResultParser {
         guest["birthday"] := lines[4].substr(-10).replace(".", "-")
 
         guest["country"] := lines[6].split("/")[1]
-        guest["addr"] := guest["country"]
+        guest["addr"] := guest["country"] 
 
         if !(DateDiff(A_Now, lines[8].substr(-10).replace("."), "Days") <= 0) {
             MsgBox("证件已过期", POPUP_TITLE, "4096 icon!")
