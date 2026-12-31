@@ -63,9 +63,7 @@ PMN_Settings(settingSignal, profiles) {
 
     handleEnableOcrVerification(ctrl, _) {
         if (ctrl.Value == false) {
-            Win["defined-port"].Value := ""
             CONFIG.write(["ocr-reader", "ocr-verification"], false)
-            CONFIG.write(["ocr-reader", "defined-port"], "")
             return
         }
 
