@@ -47,9 +47,9 @@ class ReaderServiceHandler {
                     if (FileExist(savedPic := A_Temp "\xiongdi-save-white.jpg")) {
                         return savedPic
                     }
-                    Sleep(1000)
+                    Sleep(200)
 
-                    if (A_Index > 5) {
+                    if (A_Index > 30) {
                         return false
                     }
                 }
@@ -57,7 +57,7 @@ class ReaderServiceHandler {
             case "90": ; wintone
                 return CONFIG.read(["ocr-reader", "wt-save-dir"])
 
-            default: ; KL
+            case "17181", "17182": ; KL
                 imgList := []
                 loop files, CONFIG.read(["ocr-reader", "kl-save-dir"]) "\*.*" {
                     if (!ReaderServiceHandler.imgExt.find(e => e == A_LoopFileExt)) {
@@ -161,7 +161,7 @@ class ReaderServiceHandler {
                 return
             }
             ; save white pic (xiongdi)
-            tempWhitePic := A_Temp "\xiongdi-save-white.jpg", A_Temp
+            tempWhitePic := A_Temp "\xiongdi-save-white.jpg"
             picBase64 := JSON.parse(rawData, , false).data
             WSMessageParser.base64ToFile(StrReplace(picBase64, WSMessageParser.b64Prefix, ""), tempWhitePic)
 
@@ -170,7 +170,6 @@ class ReaderServiceHandler {
             if (guestProfile is Error) {
                 tempWhitePic := ""
             }
-
         }
     }
 
