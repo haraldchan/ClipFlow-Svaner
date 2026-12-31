@@ -37,7 +37,6 @@ class OcrResultParser {
         if (!this.ocr) {
             this.ocr := RapidOcr({ models: A_ScriptDir "\lib\RapidOcr\models" })
         }
-
         loop 4 {
             rawText := this.getRawText(imgFile)
             parsed := this.tryParse(rawText)
@@ -215,8 +214,8 @@ class OcrResultParser {
         guest["birthday"] := genderAndBirthday.at(-2).replaceThese([",", "."], "-")
         if (this.getAge(guest["birthday"]) < 18) {
             guest["guardianInfo"] := Map(
-                "guardianName", ""
-                "guardianTel", ""
+                "guardianName", "",
+                "guardianTel", "",
                 "guardianRelation", ""
             )
         }
