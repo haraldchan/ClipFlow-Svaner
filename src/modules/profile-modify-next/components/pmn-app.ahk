@@ -150,11 +150,14 @@ PMN_App(App, moduleTitle, db, identifier) {
             incomingGuest["regTime"] := A_Now
 
             if (definedPort == "8010") {
+                try FileDelete(A_Temp "\xiongdi-save-white.jpg")
+                TrayTip("扫描保存中，请勿移动证件", POPUP_TITLE, "iconi")
+
                 rsh := ReaderServiceHandler()
                 rsh.findService("8010")
 
                 if (rsh.ws) {
-                    rsh.ws.sendText(JSON.stringify({ command: "saveWhite" })) 
+                    rsh.ws.sendText(JSON.stringify({ command: "saveWhite" }))
                 }
                 else {
                     MsgBox("无法连接到雄帝后台服务。", POPUP_TITLE, "4096 T2 iconx")
@@ -162,13 +165,17 @@ PMN_App(App, moduleTitle, db, identifier) {
                 }
             }
 
+
             if (incomingGuest.has("idFromSrc") && incomingGuest["idFromSrc"] == "scan") {
-                ocrPic := ReaderServiceHandler.getOrigPath(definedPort)
+                ocrPic := ReaderServiceHandler.getOrigPath(definedPort),
                 ProfileModifyNext.copyIdPic(ocrPic, incomingGuest["name"], incomingGuest["roomNum"])
             }
 
-            if (CONFIG.read(["ocr-reader", "ocr-verification"]) == true && IsSet(ocrPic)) {
+            if (CONFIG.read(["ocr-reader", "ocr-verification"]) == true) {
                 TrayTip("OCR 复核中，请稍候...", POPUP_TITLE, "iconi")
+                loop {
+                    Sleep(200)
+                } until (FileExist(ocrPic))
                 
                 if (definedPort == "90" && incomingGuest["idType"] == "普通护照") {
                     GdiImage.Rotate(ocrPic, 180)
